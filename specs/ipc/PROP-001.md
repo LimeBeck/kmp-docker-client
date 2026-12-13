@@ -19,6 +19,8 @@ Anything outside this set is out of active support scope in current baseline.
 `DockerClient` exposes cached DSL APIs grouped by Docker domains.  
 Each group must return typed `Result<*, ErrorResponse>` for request/response operations, except streaming functions that may return `Flow<...>`.
 
+Concurrent access to a group initializes one instance per client and delegate. Unrelated extension properties sharing a name must not share a cached value.
+
 ## Client ownership {#client.ownership}
 - DockerClient implements Kotlin AutoCloseable; close() delegates to its owned HttpClient and is idempotent. It initiates shutdown without waiting for active HTTP calls.
 - Short-lived examples use .use {}; application-scoped clients close at shutdown after collectors stop. Raw exec/attach sessions retain independent ownership and must be closed separately.
@@ -29,7 +31,12 @@ Must provide:
 - logs streaming with TTY-aware frame parsing
 - stats and events-related calls where already implemented
 
+Wait, stop and restart keep the connection deadline. The caller controls request duration and idle deadlines, including daemon defaults and indefinite stops. Never retry a mutation implicitly.
+
+Container export, container archive retrieval and single/multi-image exports return live channels. The caller must consume through EOF or cancel. HTTP errors remain typed errors.
+
 ### Logs stream rules {#containers.logs}
+- Logs and attach use the immutable ID returned by the TTY inspection. Missing or blank IDs fail before opening the stream.
 - log stream must preserve source channel type (`stdout`/`stderr` where available)
 - follow/timestamps/since/until/tail parameters are passed through
 - implementation must apply connection config before execution
@@ -47,12 +54,17 @@ Must provide:
 ## Images behavior {#images}
 Must provide pull/list/inspect/remove/prune and related distribution flows already present in code.
 
-### Pull auth rules {#images.auth}
+Push sends the repository path without a tag and passes the embedded or explicit tag in the query. Reject conflicting tags and digest references before sending. With both tags absent, retain Docker's all-tags behavior.
+Use separate pull and root filesystem import requests. Import accepts a daemon-fetched source or `-` with a tar body, never a simultaneous pull source.
+
+### Registry auth rules {#images.auth}
+- Encode registry auth for pull and push using URL-safe Base64. Anonymous push supplies the empty JSON object in that encoding.
 - image pull must apply registry auth header via `X-Registry-Auth` when matching auth exists.
 - docker hub aliases and registry variants must be resolved using priority candidates.
 
 ### Image operation completion {#images.progress}
-- Pull, push, and load must consume the NDJSON progress response through completion.
+- A non-null error indicator without a usable message is malformed progress. Fail at the stream stage before invoking the callback.
+- Pull, import, push, and load must consume the NDJSON progress response through completion.
 - HTTP success alone is insufficient: `errorDetail.message` or `error` in progress must return `Result.error(ErrorResponse)`.
 - Malformed progress messages must report an error; cancellation must propagate.
 - Each operation has an overload with a required suspending `onProgress(ImageProgress)` callback; existing signatures remain available. Non-error records are delivered in wire order, without an internal queue, awaiting the callback before reading further records. ImageProgress<TAux>, ImageProgressDetail and ImagePushResult are serializable data classes with explicit nullable fields. Counts are ULong values nested in progressDetail. Push callbacks use ImageProgress<ImagePushResult>, with Tag/Digest/Size mapped to tag/digest/size (ULong). Create and load callbacks use ImageProgress<Unit>, since their supported wire format has no documented aux payload. Aux remains optional; public progress models contain no JsonObject. Unknown JSON fields are ignored; invalid typed fields return an error before the callback.
@@ -70,6 +82,7 @@ Must provide create/list/inspect/remove/prune operations.
 Must support command execution lifecycle including interactive session/hijack flows where implemented.
 
 ### Interactive output and ownership {#exec.streams}
+- Bound HTTP upgrade headers to 64 KiB including the terminator. Preserve output following the terminator even when read in the same chunk.
 - `ExecSession.incomingChunks` delivers binary output as soon as bytes arrive, including TTY prompts without a newline, CR/ANSI sequences, and bytes received with the HTTP upgrade headers.
 - Non-TTY chunks carry stdout/stderr identity with Docker framing removed. Chunk boundaries are arbitrary, including within UTF-8 characters; consumers must use a streaming decoder when converting to text. Individual chunks are bounded to 16 KiB.
 - Truncated multiplex headers/payloads and transport failures terminate collection with an exception; clean EOF completes normally. Cancellation and consumer exceptions propagate unchanged.

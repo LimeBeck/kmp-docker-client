@@ -10,6 +10,7 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.utils.io.*
 import kotlinx.serialization.builtins.serializer
+import kotlin.io.encoding.Base64
 
 /** Cached images API bound to this client and its connection configuration. */
 val DockerClient.images by ::Images.api()
@@ -60,7 +61,7 @@ class Images(private val dockerClient: DockerClient) {
      * @sample dev.limebeck.libs.docker.guide.createWorker
      * @param fromImage Image reference to pull, for example alpine:latest or registry.example.com/team/app:v1;
      * also used to select stored registry credentials.
-     * @param fromSrc Optional import source forwarded to Docker; this overload does not upload an import body.
+     * @param fromSrc For URL imports only, pass an empty fromImage. Prefer [importImage] for imports.
      * @param repo Destination repository name.
      * @param tag Image tag; null leaves tag selection to Docker.
      * @param message Optional import commit message.
@@ -88,7 +89,7 @@ class Images(private val dockerClient: DockerClient) {
      * @sample dev.limebeck.libs.docker.guide.createWorker
      * @param fromImage Image reference to pull, for example alpine:latest or registry.example.com/team/app:v1;
      * also used to select stored registry credentials.
-     * @param fromSrc Optional import source forwarded to Docker; this overload does not upload an import body.
+     * @param fromSrc For URL imports only, pass an empty fromImage. Prefer [importImage] for imports.
      * @param repo Destination repository name.
      * @param tag Image tag; null leaves tag selection to Docker.
      * @param message Optional import commit message.
@@ -110,6 +111,11 @@ class Images(private val dockerClient: DockerClient) {
         onProgress: suspend (ImageProgress<Unit>) -> Unit,
     ): Result<Unit, ErrorResponse> =
         with(dockerClient) {
+            if (fromSrc != null) {
+                if (fromImage.isNotBlank()) return@with invalidImage("Specify either fromImage or fromSrc")
+                return@with importImage(fromSrc, repo = repo, tag = tag, message = message, changes = changes,
+                    platform = platform, onProgress = onProgress)
+            }
             val registry = try {
                 OciImageRefParser.normalize(fromImage).registry
             } catch (e: IllegalArgumentException) {
@@ -120,7 +126,6 @@ class Images(private val dockerClient: DockerClient) {
             client.preparePost(apiPath("/images/create")) {
                 parameter("fromImage", fromImage)
 
-                fromSrc?.let { parameter("fromSrc", it) }
                 repo?.let { parameter("repo", it) }
                 tag?.let { parameter("tag", it) }
                 message?.let { parameter("message", it) }
@@ -131,6 +136,46 @@ class Images(private val dockerClient: DockerClient) {
                 applyAuthForRegistry(registry)
             }.execute { it.validateImageProgress(Unit.serializer(), onProgress) }
         }
+
+    private fun invalidImage(message: String): Result<Nothing, ErrorResponse> =
+        ErrorResponse(message).asError().withOperationContext(
+            operationContext("POST", "/images/create", DockerFailureStage.REQUEST)
+        )
+
+    /**
+     * Imports a root filesystem from a URL fetched by the daemon or from a tar stream.
+     * For a stream pass fromSrc = "-" and a fresh [body]. The request consumes it once.
+     * Optional repo, tag, message, changes and platform are forwarded to Docker.
+     * Returns the final daemon result. Progress is sequential. Cancellation, transport failures
+     * and exceptions from [onProgress] propagate. Use [load] for a saved Docker image archive.
+     */
+    suspend fun importImage(
+        fromSrc: String,
+        body: ByteReadChannel? = null,
+        repo: String? = null,
+        tag: String? = null,
+        message: String? = null,
+        changes: List<String>? = null,
+        platform: String? = null,
+        onProgress: suspend (ImageProgress<Unit>) -> Unit = {},
+    ): Result<Unit, ErrorResponse> = with(dockerClient) {
+        if (fromSrc.isBlank() || (fromSrc == "-") != (body != null)) {
+            return@with invalidImage("Use a URL without a body or '-' with an archive body")
+        }
+        client.preparePost(apiPath("/images/create")) {
+            applyStreamConfig()
+            parameter("fromSrc", fromSrc)
+            repo?.let { parameter("repo", it) }
+            tag?.let { parameter("tag", it) }
+            message?.let { parameter("message", it) }
+            changes?.forEach { parameter("changes", it) }
+            platform?.let { parameter("platform", it) }
+            if (body != null) {
+                contentType(ContentType.Application.OctetStream)
+                setBody(body)
+            }
+        }.execute { it.validateImageProgress(Unit.serializer(), onProgress) }
+    }
 
     /**
      * Inspect an image
@@ -171,8 +216,8 @@ class Images(private val dockerClient: DockerClient) {
      * There is no implicit request/idle deadline. Cancelling closes the request without rolling back daemon work.
      *
      * @sample dev.limebeck.libs.docker.guide.pushImage
-     * @param name Tagged repository reference including its registry, for example registry.example.com/team/app.
-     * @param tag Image tag; null leaves tag selection to Docker.
+     * @param name Repository with optional tag. Digest references are rejected.
+     * @param tag Must agree with a tag in [name]. Omitting both tags pushes **all** local tags.
      * @param platform Optional Docker platform selector, for example linux/amd64.
      * @return Operation response on success, or the Docker error response. Transport failures and cancellation can throw.
      */
@@ -190,8 +235,8 @@ class Images(private val dockerClient: DockerClient) {
      * There is no implicit request/idle deadline. Cancelling closes the request without rolling back daemon work.
      *
      * @sample dev.limebeck.libs.docker.guide.pushImage
-     * @param name Tagged repository reference including its registry, for example registry.example.com/team/app.
-     * @param tag Image tag; null leaves tag selection to Docker.
+     * @param name Repository with optional tag. Digest references are rejected.
+     * @param tag Must agree with a tag in [name]. Omitting both tags pushes **all** local tags.
      * @param platform Optional Docker platform selector, for example linux/amd64.
      * @param onProgress Suspending callback invoked sequentially for each progress record.
      * Fields can be absent; progress counts describe a layer rather than the whole operation.
@@ -205,19 +250,25 @@ class Images(private val dockerClient: DockerClient) {
         onProgress: suspend (ImageProgress<ImagePushResult>) -> Unit,
     ): Result<Unit, ErrorResponse> =
         with(dockerClient) {
-            val registry = try {
-                OciImageRefParser.normalize(name).registry
+            val reference = try {
+                OciImageRefParser.parse(name).also { parsed ->
+                    require(parsed.digest == null) { "Push requires a repository, not a digest" }
+                    tag?.let(OciImageRefParser::validateTag)
+                    require(parsed.tag == null || tag == null || parsed.tag == tag) { "Conflicting push tags" }
+                }
             } catch (e: IllegalArgumentException) {
                 return@with ErrorResponse("Invalid image name: $name: ${e.message}").asError()
                     .withOperationContext(operationContext("POST", "/images/{resource}/push", DockerFailureStage.REQUEST), e)
             }
 
-            client.preparePost(apiPath("/images/$name/push")) {
-                tag?.let { parameter("tag", it) }
+            val repository = reference.copy(tag = null).toRefString()
+            client.preparePost(apiPath("/images/$repository/push")) {
+                (tag ?: reference.tag)?.let { parameter("tag", it) }
                 platform?.let { parameter("platform", it) }
 
                 applyStreamConfig()
-                applyAuthForRegistry(registry)
+                applyAuthForRegistry(reference.registry ?: "docker.io")
+                if (!headers.contains(AUTH_HEADER)) header(AUTH_HEADER, Base64.UrlSafe.encode("{}".encodeToByteArray()))
             }.execute { it.validateImageProgress(ImagePushResult.serializer(), onProgress) }
         }
 
@@ -320,15 +371,8 @@ class Images(private val dockerClient: DockerClient) {
         name: String,
         platform: String? = null
     ): Result<ByteReadChannel, ErrorResponse> =
-        with(dockerClient) {
-            val response = client.get(apiPath("/images/$name/get")) {
-                platform?.let { parameter("platform", it) }
-            }
-            if (response.status.isSuccess()) {
-                response.bodyAsChannel().asSuccess()
-            } else {
-                response.errorResult()
-            }
+        dockerClient.archive("/images/$name/get") {
+            platform?.let { parameter("platform", it) }
         }
 
     /**
@@ -345,16 +389,9 @@ class Images(private val dockerClient: DockerClient) {
         names: List<String>? = null,
         platform: String? = null
     ): Result<ByteReadChannel, ErrorResponse> =
-        with(dockerClient) {
-            val response = client.get(apiPath("/images/get")) {
-                names?.forEach { parameter("names", it) }
-                platform?.let { parameter("platform", it) }
-            }
-            if (response.status.isSuccess()) {
-                response.bodyAsChannel().asSuccess()
-            } else {
-                response.errorResult()
-            }
+        dockerClient.archive("/images/get") {
+            names?.forEach { parameter("names", it) }
+            platform?.let { parameter("platform", it) }
         }
 
     /**

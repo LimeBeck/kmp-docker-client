@@ -9,6 +9,8 @@ import dev.limebeck.libs.docker.client.model.ImagePushResult
 import dev.limebeck.libs.docker.client.model.ImageProgress
 import dev.limebeck.libs.docker.client.model.AuthConfig
 import dev.limebeck.libs.docker.client.model.DockerApiException
+import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.utils.io.*
@@ -56,7 +58,7 @@ class DockerHttpRegressionTest {
     }
 
     private fun streamReplies(kind: String, vararg replies: DockerReply): Array<DockerReply> =
-        (if (kind == "logs") listOf(DockerReply("{\"Config\":{\"Tty\":true}}")) else emptyList())
+        (if (kind == "logs") listOf(DockerReply("{\"Id\":\"container\",\"Config\":{\"Tty\":true}}")) else emptyList())
             .plus(replies).toTypedArray()
 
     @Test fun cancellingIdleStreamsReleasesTheirConnections() = runBlocking {
@@ -283,6 +285,45 @@ class DockerHttpRegressionTest {
         }
     }
 
+    @Test fun namedContainerLogsAndAttachStayOnTheInspectedId() = runBlocking {
+        val inspected = DockerReply("""{"Id":"original","Config":{"Tty":true}}""")
+        withDaemon(inspected, DockerReply("first\n"), DockerReply("next\n"), inspected,
+            DockerReply("ready", status = "101 UPGRADED")) { client, daemon ->
+            val logs = client.containers.getLogs("alias").getOrThrow()
+            assertEquals("first", logs.single().line)
+            assertEquals("next", logs.single().line)
+            client.containers.attach("alias", stdout = true).getOrThrow().close()
+            assertEquals(listOf("alias/json", "original/logs", "original/logs", "alias/json", "original/attach"),
+                daemon.requests.map { it.line.substringAfter("/containers/").substringBefore('?').substringBefore(' ') })
+        }
+    }
+
+    @Test fun longOperationsWaitForCallerCancellation() = runBlocking {
+        for (operation in listOf("wait", "stop", "restart", "stopDefault", "restartDefault")) {
+            withDaemon(DockerReply(sendResponse = false)) { client, daemon ->
+                client.client.requestPipeline.intercept(HttpRequestPipeline.Before) {
+                    val timeout = assertNotNull(context.getCapabilityOrNull(HttpTimeoutCapability))
+                    assertEquals(HttpTimeoutConfig.INFINITE_TIMEOUT_MS, timeout.requestTimeoutMillis)
+                    assertEquals(HttpTimeoutConfig.INFINITE_TIMEOUT_MS, timeout.socketTimeoutMillis)
+                    assertNotEquals(HttpTimeoutConfig.INFINITE_TIMEOUT_MS, timeout.connectTimeoutMillis)
+                }
+                val request = launch {
+                    when (operation) {
+                        "wait" -> client.containers.wait("id")
+                        "stop" -> client.containers.stop("id", t = -1)
+                        "restart" -> client.containers.restart("id", t = 45)
+                        "stopDefault" -> client.containers.stop("id")
+                        else -> client.containers.restart("id")
+                    }
+                }
+                while (daemon.requests.isEmpty()) delay(10)
+                request.cancelAndJoin()
+                while (!daemon.peerClosed.get()) delay(10)
+                assertEquals(1, daemon.requests.size)
+            }
+        }
+    }
+
     private suspend fun imageOperation(
         client: DockerClient,
         kind: String,
@@ -380,6 +421,25 @@ class DockerHttpRegressionTest {
         }
     }
 
+    @Test fun importUsesOnlySourceAndForwardsTheRootFilesystemOnce() = runBlocking {
+        withDaemon(DockerReply("{}\n"), DockerReply("""{"error":"bad tar"}""")) { client, daemon ->
+            client.config.auth["docker.io"] = DockerClientConfig.Auth.Token("unused")
+            assertTrue(client.images.importImage("-").isError)
+            assertTrue(client.images.create("image", fromSrc = "https://example.test/fs").isError)
+            val url = "https://example.test/fs"
+            client.images.importImage(url, repo = "app", tag = "v1").getOrThrow()
+            val body = ByteReadChannel("tar".encodeToByteArray())
+            val result = client.images.importImage("-", body, changes = listOf("ENV A=b"))
+            assertEquals("bad tar", result.errorOrNull()?.message)
+            assertEquals(2, daemon.requests.size)
+            val (remote, local) = daemon.requests
+            assertEquals(url, Url("http://localhost" + remote.line.split(' ')[1]).parameters["fromSrc"])
+            assertTrue(local.line.contains("fromSrc=-"))
+            assertEquals("tar", local.body)
+            assertTrue(daemon.requests.all { "fromImage" !in it.line && "x-registry-auth" !in it.headers })
+        }
+    }
+
     @Test fun pullReportsErrorAfterProgress() = runBlocking {
         withDaemon(DockerReply("{\"status\":\"Pulling\"}\n{\"errorDetail\":{\"message\":\"pull failed\"}}\n")) { client, _ ->
             assertEquals("pull failed", client.images.create("alpine:latest").errorOrNull()?.message)
@@ -390,6 +450,79 @@ class DockerHttpRegressionTest {
         withDaemon(DockerReply("{\"status\":\"Pushing\"}\n{\"error\":\"push failed\"}\n")) { client, daemon ->
             assertEquals("push failed", client.images.push("alpine", tag = "latest").errorOrNull()?.message)
             assertTrue(daemon.requests.single().line.startsWith("POST /v1.51/images/alpine/push?"))
+        }
+    }
+
+    @Test fun pushKeepsPortAndScopesTagAndUsesUrlSafeAuth() = runBlocking {
+        withDaemon(*Array(4) { DockerReply("{}\n") }) { client, daemon ->
+            val repo = "example.test:5555/ns/image"
+            assertTrue(client.images.push("$repo:v4", tag = "other").isError)
+            assertTrue(client.images.push("$repo@sha256:" + "a".repeat(64)).isError)
+            assertTrue(client.images.push(repo, tag = "").isError)
+            assertTrue(daemon.requests.isEmpty())
+            client.images.push("$repo:v4").getOrThrow()
+            client.images.push(repo, tag = "v4").getOrThrow()
+            client.images.push("$repo:v4", tag = "v4").getOrThrow()
+            client.images.push(repo).getOrThrow()
+            assertEquals(List(3) { "POST /v1.51/images/$repo/push?tag=v4 HTTP/1.1" } +
+                "POST /v1.51/images/$repo/push HTTP/1.1", daemon.requests.map { it.line })
+            assertEquals("e30=", daemon.requests.first().headers["x-registry-auth"])
+        }
+        withDaemon(DockerReply("{}\n"), DockerReply("{}\n")) { client, daemon ->
+            client.config.auth["example.test"] = DockerClientConfig.Auth.Credentials("user", "a??")
+            client.images.push("example.test/app:v1").getOrThrow()
+            client.config.auth["example.test"] = DockerClientConfig.Auth.Token("a??")
+            client.images.create("example.test/app:v1").getOrThrow()
+            val decoded = daemon.requests.map {
+                java.util.Base64.getUrlDecoder().decode(it.headers.getValue("x-registry-auth")).decodeToString()
+            }
+            assertTrue(decoded[0].contains("\"password\":\"a??\""))
+            assertTrue(decoded[1].contains("\"identitytoken\":\"a??\""))
+        }
+    }
+
+    @Test fun malformedErrorFieldsCannotProduceProgressOrSuccess() = runBlocking {
+        for (kind in listOf("pull", "push", "load")) {
+            for (line in listOf("""{"error":{"message":"failed"}}""", """{"errorDetail":{"code":500}}""",
+                """{"errorDetail":"failed"}""", """{"errorDetail":{"message":true}}""")) {
+                withDaemon(DockerReply("$line\n")) { client, _ ->
+                    val result = imageOperation(client, kind) { fail("Malformed error delivered to callback") }
+                    assertTrue(result.isError)
+                }
+            }
+        }
+    }
+
+    @Test fun archivesAreReadableBeforeEofAndCancellationClosesThePeer() = runBlocking {
+        for (kind in listOf("image", "all", "container", "archive")) {
+            withDaemon(DockerReply("part", keepOpen = true)) { client, daemon ->
+                val archive = when (kind) {
+                    "image" -> client.images.export("app:v4")
+                    "all" -> client.images.exportAll()
+                    "container" -> client.containers.export("abc")
+                    else -> client.containers.getArchive("abc", "/data")
+                }.getOrThrow()
+                val data = ByteArray(4)
+                archive.readFully(data)
+                assertEquals("part", data.decodeToString())
+                archive.cancel()
+                while (!daemon.peerClosed.get()) delay(10)
+            }
+        }
+        withDaemon(DockerReply("part", keepOpen = true, headers = mapOf(HttpHeaders.ContentLength to "8"))) { client, daemon ->
+            val unread = client.containers.export("abc").getOrThrow()
+            unread.cancel()
+            while (!daemon.peerClosed.get()) delay(10)
+        }
+        withDaemon(DockerReply("complete")) { client, _ ->
+            val archive = client.images.export("app:v4").getOrThrow()
+            val bytes = ByteArray(8)
+            archive.readFully(bytes)
+            assertEquals("complete", bytes.decodeToString())
+            assertFalse(archive.awaitContent())
+        }
+        withDaemon(DockerReply("""{"message":"missing"}""", "404 Not Found")) { client, _ ->
+            assertEquals("missing", client.images.export("absent").errorOrNull()?.message)
         }
     }
 
@@ -458,7 +591,7 @@ class DockerHttpRegressionTest {
     }
 
     @Test fun logsRejectErrorsAfterSuccessfulInspect() = runBlocking {
-        withDaemon(DockerReply("{\"Config\":{\"Tty\":true}}"), DockerReply("{\"message\":\"logs unsupported\"}", "500 Internal Server Error")) { client, _ ->
+        withDaemon(DockerReply("{\"Id\":\"container\",\"Config\":{\"Tty\":true}}"), DockerReply("{\"message\":\"logs unsupported\"}", "500 Internal Server Error")) { client, _ ->
             val logs = client.containers.getLogs("container").getOrThrow()
             val error = assertFailsWith<DockerApiException> { logs.collect { fail("Must not emit HTTP error body") } }
             assertEquals("logs unsupported", error.error.message)
@@ -541,10 +674,10 @@ class DockerHttpRegressionTest {
                 while (messages.count { it.contains("RESPONSE:") } < 3) delay(10)
                 val logs = messages.joinToString("\n")
                 val encodedToken = daemon.requests[1].headers.getValue("x-registry-auth")
-                assertTrue(Base64.decode(encodedToken).decodeToString().contains("auth-response-secret"))
+                assertTrue(Base64.UrlSafe.decode(encodedToken).decodeToString().contains("auth-response-secret"))
                 assertFalse(logs.contains(encodedToken))
                 val encodedAuth = daemon.requests[2].headers.getValue("x-registry-auth")
-                assertTrue(Base64.decode(encodedAuth).decodeToString().contains("registry-password-secret"))
+                assertTrue(Base64.UrlSafe.decode(encodedAuth).decodeToString().contains("registry-password-secret"))
                 assertFalse(logs.contains(encodedAuth))
                 for (secret in listOf("auth-password-secret", "auth-response-secret", "registry-password-secret", "progress-body-secret", "authorization-secret", "proxy-secret", "registry-config-secret", "request-body-secret", "response-body-secret")) {
                     assertFalse(logs.contains(secret), "HTTP logs exposed $secret")

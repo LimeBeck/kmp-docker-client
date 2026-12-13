@@ -149,7 +149,7 @@ object OciImageRefParser {
         require(NAME_REGEX.matches(name)) { "invalid OCI name '$name'" }
     }
 
-    private fun validateTag(tag: String) {
+    internal fun validateTag(tag: String) {
         require(TAG_REGEX.matches(tag)) { "invalid OCI tag '$tag'" }
     }
 

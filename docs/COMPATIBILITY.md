@@ -1,6 +1,6 @@
 # Compatibility policy
 
-This policy applies to the current **1.3.0** release and the previous 1.1.0, 1.0.1, 1.0.0 and 1.0.0-rc releases. Version 1.3.0 adds Swarm cluster/resource APIs, Swarm logs and controls for existing Compose containers without changing the supported targets. Version 1.1.0 introduced Compose discovery and logs. Version 1.0.1 passed all four Docker/JDK PR matrix cells and release SDK checks; its metadata, JVM, JS and Linux X64 artifacts are available on Maven Central. Stable 1.0.0 passed the Docker/JDK PR matrix, ABI checks and release SDK tests with the same public API as the RC.
+This policy applies to the current **1.3.0** release and the previous 1.1.0, 1.0.1, 1.0.0 and 1.0.0-rc releases. Version 1.3.0 adds Swarm cluster/resource APIs, Swarm logs and controls for existing Compose containers in the same library. Version 1.1.0 introduced Compose discovery and logs. Version 1.0.1 passed all four Docker/JDK PR matrix cells and release SDK checks; its metadata, JVM, JS and Linux X64 artifacts are available on Maven Central. Stable 1.0.0 passed the Docker/JDK PR matrix, ABI checks and release SDK tests with the same public API as the RC.
 
 ## Supported scope and CI matrix
 
@@ -18,6 +18,12 @@ PR CI on Ubuntu 24.04 X64 runs the Cartesian product below. Every cell builds an
 These are pinned regression targets, not a promise that every Docker patch release is tested. Docker 28.5 supports API 1.51; Docker 29.0 accepts it within its supported API range ([Docker API matrix](https://docs.docker.com/reference/api/engine/)). The workflow verifies `/v1.51/_ping` before testing. A compatible version range alone is not evidence that behavioral tests passed; inspect all four PR check results before merging.
 
 The library emits JVM 17 bytecode. The build uses Kotlin 2.4.20 and Ktor 3.5.2. Consumer builds with older Kotlin compilers or other Ktor versions are not covered by this matrix. Kotlin/JS is tested under Node.js, not a browser. The Docker/JDK matrix validates Linux X64 Native; desktop targets have separate OS-fixture checks and require real Docker Desktop acceptance. Release CI retains Docker 28.5.2 / JDK 21.
+
+## Migration notes for image and Compose operations
+
+- `push("repo:v4")` publishes only `v4`. Use a plain repository without either tag to request all tags. A digest or conflicting tags produce a request error.
+- Use `images.importImage(fromSrc = url)` or `importImage(fromSrc = "-", body = tar)` for a root filesystem. The existing `create` signatures remain available. For legacy URL imports, leave `fromImage` empty. A simultaneous pull and import is invalid.
+- Archive reads now return a live channel. Read to EOF or cancel the channel before closing the client. Bound long waits, stops and restarts with your own coroutine deadline.
 
 ## Public API baseline
 

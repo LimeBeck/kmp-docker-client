@@ -129,6 +129,12 @@ Provisioning is not transactional: if a later call fails, earlier resources rema
 
 Environment, ports and mounts require container recreation. Keep your desired create request, prepare the new image, stop/retain the old container, start the replacement with the same named volume, check readiness and only then remove the old instance. `containers.update` changes supported resource limits/restart policy, not arbitrary configuration. A rollback cannot undo writes to shared volumes or database migrations. See the [detailed lifecycle guide](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/CONTAINER-LIFECYCLE.md).
 
+### Waiting and exporting archives
+
+`wait`, `stop` and `restart` retain the connection timeout. Use `withTimeout` to limit the overall wait, including when Docker chooses the stop timeout or `t = -1`. After an interrupted operation, inspect the container before deciding whether to retry.
+
+`containers.export`, `containers.getArchive`, `images.export` and `images.exportAll` return a live `ByteReadChannel`. Read it to EOF or cancel it in a `finally` block if processing stops early. Keep the client open throughout the transfer. An initial successful result only confirms the HTTP response status. Handle read errors during transfer.
+
 ### Logs, stats and events
 
 Follow mode can run indefinitely. Own it with a coroutine job or deadline. This example stops all three subscriptions after 30 seconds and waits for cleanup. It preserves transport/application failures and shows the HTTP error boundary explicitly.
@@ -235,7 +241,9 @@ suspend fun loadArchive(docker: DockerClient, archive: ByteReadChannel) {
 }
 ```
 
-Pull/load callbacks receive `ImageProgress<Unit>`; push receives `ImageProgress<ImagePushResult>`. Auxiliary fields and progress totals may be absent. Layer progress is not an overall percentage. Loading consumes the tar channel once; retries need a fresh source. Callbacks and collection have no implicit duration/idle deadline: apply `withTimeout` or cancel your job. Cancelling closes the request, but daemon/registry work already done is not rolled back. See [progress semantics](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/IMAGE-PROGRESS.md).
+A tag embedded in the repository reference selects just that tag. Omitting both embedded and explicit tags pushes all local tags. A digest or conflicting tags fail before sending. Use `images.importImage(fromSrc = url)` or `images.importImage(fromSrc = "-", body = tar)` for root filesystem imports.
+
+Pull/import/load callbacks receive `ImageProgress<Unit>`; push receives `ImageProgress<ImagePushResult>`. Auxiliary fields and progress totals may be absent. Layer progress is not an overall percentage. Loading consumes the tar channel once; retries need a fresh source. Callbacks and collection have no implicit duration/idle deadline: apply `withTimeout` or cancel your job. Cancelling closes the request, but daemon/registry work already done is not rolled back. See [progress semantics](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/IMAGE-PROGRESS.md).
 
 HTTP diagnostics mask credential headers and exclude `/auth` exchanges and bodies. Application logs and custom client changes still need to keep secrets private.
 

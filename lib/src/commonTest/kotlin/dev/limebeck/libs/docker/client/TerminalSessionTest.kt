@@ -11,6 +11,22 @@ import kotlin.test.*
 
 /** spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-001.md#exec.streams */
 class TerminalSessionTest {
+    @Test fun handshakeBoundIncludesDelimiterButExcludesTerminalData() = runTest {
+        val prefix = "HTTP/1.1 101 Switching Protocols\r\nX-Info: "
+        fun response(size: Int) = ByteReadChannel(
+            (prefix + "x".repeat(size - prefix.length - 4) + "\r\n\r\nready").encodeToByteArray()
+        )
+        for (size in listOf(8193, MAX_HIJACK_HEADER_BYTES)) {
+            val channel = response(size)
+            val handshake = readHttp11Headers(channel)
+            assertEquals(101, handshake.status)
+            val rest = ByteArray(5 - handshake.leftover.size)
+            if (rest.isNotEmpty()) channel.readFully(rest)
+            assertEquals("ready", (handshake.leftover + rest).decodeToString())
+        }
+        assertFailsWith<IllegalStateException> { readHttp11Headers(response(MAX_HIJACK_HEADER_BYTES + 1)) }
+    }
+
     private class Connection : DockerRawConnection {
         override val read = ByteChannel(autoFlush = true)
         override val write = ByteChannel(autoFlush = true)

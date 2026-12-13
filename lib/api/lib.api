@@ -186,6 +186,8 @@ public final class dev/limebeck/libs/docker/client/api/Images {
 	public final fun exportAll-W-yKd0Q (Ljava/util/List;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun exportAll-W-yKd0Q$default (Ldev/limebeck/libs/docker/client/api/Images;Ljava/util/List;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun history-MstoyBY (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun importImage-7qKi0fU (Ljava/lang/String;Lio/ktor/utils/io/ByteReadChannel;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun importImage-7qKi0fU$default (Ldev/limebeck/libs/docker/client/api/Images;Ljava/lang/String;Lio/ktor/utils/io/ByteReadChannel;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun inspect-W-yKd0Q (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun inspect-W-yKd0Q$default (Ldev/limebeck/libs/docker/client/api/Images;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun list-GVtbilQ (ZLjava/util/Map;ZZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;

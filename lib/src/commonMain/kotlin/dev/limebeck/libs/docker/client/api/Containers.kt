@@ -73,7 +73,7 @@ class Containers(private val dockerClient: DockerClient) {
 
     /**
      * Inspects the container immediately to determine TTY framing, then returns a cold flow.
-     * The log request opens during collection. HTTP errors then throw [dev.limebeck.libs.docker.client.model.DockerApiException];
+     * Each collection opens logs for the inspected ID, even if the original name is reused. HTTP errors then throw [dev.limebeck.libs.docker.client.model.DockerApiException];
      * transport, decoding and collector failures propagate. Cancellation or completion releases the request.
      * Follow mode has no implicit timeout; the caller owns its deadline and resubscription policy.
      *
@@ -86,35 +86,33 @@ class Containers(private val dockerClient: DockerClient) {
         id: String,
         parameters: ContainerLogsParameters = ContainerLogsParameters()
     ): Result<Flow<LogLine>, ErrorResponse> =
-        with(dockerClient) {
-            coroutineScope {
-                val inspection = getInfo(id)
-                inspection.errorResultOrNull()?.let { return@coroutineScope it }
-                val container = inspection.getOrThrow()
-
-                val logs = channelFlow {
-                    client.prepareGet(apiPath("/containers/${id}/logs")) {
-
-                        parameter("follow", parameters.follow.toString())
-                        parameter("timestamps", parameters.timestamps.toString())
-                        parameter("stdout", parameters.stdout.toString())
-                        parameter("stderr", parameters.stderr.toString())
-
-                        parameters.until?.let { parameter("until", it) }
-                        parameters.since?.let { parameter("since", it) }
-                        parameters.tail?.let { parameter("tail", it) }
-
-                        applyStreamConfig()
-                    }.execute {
-                        it.consumeStream { channel ->
-                            channel.readLogLines(container.config?.tty == true) { send(it) }
-                        }
-                    }
-                }.buffer(0)
-
-                return@coroutineScope logs.asSuccess()
-            }
+        getInfo(id).map { container ->
+            inspectedLogs(container.inspectedId(), container.config?.tty == true, parameters)
         }
+
+    private fun ContainerInspectResponse.inspectedId(): String =
+        requireNotNull(id?.takeIf { it.isNotBlank() }) { "Missing inspected container ID" }
+
+    internal fun inspectedLogs(
+        id: String, tty: Boolean, parameters: ContainerLogsParameters,
+    ): Flow<LogLine> = with(dockerClient) {
+        channelFlow {
+            client.prepareGet(apiPath("/containers/$id/logs")) {
+                parameter("follow", parameters.follow)
+                parameter("timestamps", parameters.timestamps)
+                parameter("stdout", parameters.stdout)
+                parameter("stderr", parameters.stderr)
+                parameters.until?.let { parameter("until", it) }
+                parameters.since?.let { parameter("since", it) }
+                parameters.tail?.let { parameter("tail", it) }
+                applyStreamConfig()
+            }.execute { response ->
+                response.consumeStream { channel ->
+                    channel.readLogLines(tty) { send(it) }
+                }
+            }
+        }.buffer(0)
+    }
 
     /**
      * Creates but does not start the container. Pull the image first if absent.
@@ -190,7 +188,8 @@ class Containers(private val dockerClient: DockerClient) {
      *
      * @param id Container ID or name.
      * @param signal Stop/kill signal; null leaves the daemon default.
-     * @param t Seconds to wait before forcibly killing the container; null uses the daemon default.
+     * @param t Seconds before forced termination. Null uses the daemon default, -1 waits indefinitely.
+     * The caller owns the HTTP deadline. On cancellation check container state before retrying.
      * @return Operation response on success, or the Docker error response. Transport failures and cancellation can throw.
      */
     suspend fun stop(
@@ -200,6 +199,7 @@ class Containers(private val dockerClient: DockerClient) {
     ): Result<Unit, ErrorResponse> =
         with(dockerClient) {
             return client.post(apiPath("/containers/$id/stop")) {
+                applyStreamConfig()
                 signal?.let { parameter("signal", signal) }
                 t?.let { parameter("t", t.toString()) }
             }.validateOnly()
@@ -233,7 +233,8 @@ class Containers(private val dockerClient: DockerClient) {
      *
      * @param id Container ID or name.
      * @param signal Stop/kill signal; null leaves the daemon default.
-     * @param t Seconds to wait before forcibly killing the container; null uses the daemon default.
+     * @param t Seconds before forced termination. Null uses the daemon default, -1 waits indefinitely.
+     * The caller owns the HTTP deadline. On cancellation check container state before retrying.
      * @return Operation response on success, or the Docker error response. Transport failures and cancellation can throw.
      */
     suspend fun restart(
@@ -243,6 +244,7 @@ class Containers(private val dockerClient: DockerClient) {
     ): Result<Unit, ErrorResponse> =
         with(dockerClient) {
             return client.post(apiPath("/containers/$id/restart")) {
+                applyStreamConfig()
                 signal?.let { parameter("signal", signal) }
                 t?.let { parameter("t", t.toString()) }
             }.validateOnly()
@@ -465,7 +467,7 @@ class Containers(private val dockerClient: DockerClient) {
     /**
      * Wait for a container
      *
-     * Block until a container stops, then returns the exit code.
+     * Block until a container stops, then return the exit code. The caller owns the deadline.
      *
      * @param id Container ID or name.
      * @param condition Docker wait condition: not-running (default), next-exit, or removed.
@@ -477,6 +479,7 @@ class Containers(private val dockerClient: DockerClient) {
     ): Result<ContainerWaitResponse, ErrorResponse> =
         with(dockerClient) {
             return client.post(apiPath("/containers/$id/wait")) {
+                applyStreamConfig()
                 condition?.let { parameter("condition", it) }
             }.parse()
         }
@@ -489,14 +492,7 @@ class Containers(private val dockerClient: DockerClient) {
      * @return Operation response on success, or the Docker error response. Transport failures and cancellation can throw.
      */
     suspend fun export(id: String): Result<ByteReadChannel, ErrorResponse> =
-        with(dockerClient) {
-            val response = client.get(apiPath("/containers/$id/export"))
-            return if (response.status.isSuccess()) {
-                response.bodyAsChannel().asSuccess()
-            } else {
-                response.errorResult()
-            }
-        }
+        dockerClient.archive("/containers/$id/export")
 
     /**
      * Returns the raw Base64-encoded X-Docker-Container-Path-Stat header, or an empty string when absent.
@@ -532,16 +528,8 @@ class Containers(private val dockerClient: DockerClient) {
         id: String,
         path: String
     ): Result<ByteReadChannel, ErrorResponse> =
-        with(dockerClient) {
-            val response =
-                client.get(apiPath("/containers/$id/archive")) {
-                    parameter("path", path)
-                }
-            return if (response.status.isSuccess()) {
-                response.bodyAsChannel().asSuccess()
-            } else {
-                response.errorResult()
-            }
+        dockerClient.archive("/containers/$id/archive") {
+            parameter("path", path)
         }
 
     /**
@@ -621,13 +609,14 @@ class Containers(private val dockerClient: DockerClient) {
                 val inspection = getInfo(id)
                 inspection.errorResultOrNull()?.let { return@coroutineScope it }
                 val container = inspection.getOrThrow()
+                val target = container.inspectedId()
 
                 val isTty = container.config?.tty == true
 
                 return@coroutineScope createInteractiveSession(
                     tty = isTty,
                     method = HttpMethod.Post,
-                    path = "/containers/$id/attach",
+                    path = "/containers/$target/attach",
                     parameters = parameters {
                         detachKeys?.let { append("detachKeys", it) }
                         append("logs", logs.toString())
