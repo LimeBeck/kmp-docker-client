@@ -5,8 +5,7 @@ plugins {
 }
 
 kotlin {
-    @Suppress("DEPRECATION") // Retain Intel macOS alongside Apple Silicon.
-    val desktops = listOf(linuxX64(), macosArm64(), macosX64(), mingwX64())
+    val desktops = listOf(linuxX64(), macosArm64(), mingwX64())
     desktops.forEach { target -> target.binaries.executable {
         entryPoint = "main"
         if (buildType == org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.RELEASE) {

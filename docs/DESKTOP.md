@@ -1,7 +1,8 @@
 # Windows and macOS
 
 The SDK uses local Docker endpoints on JVM, Node.js and Kotlin/Native. Native targets are
-`linuxX64`, `macosArm64`, `macosX64` and `mingwX64`. Windows ARM64 Native and browser JavaScript
+`linuxX64`, `macosArm64` and `mingwX64`. Intel Macs support JVM and Node.js.
+Windows ARM64 Native and browser JavaScript
 are not targets. Running the client on Windows does not imply support for Windows-container
 workflows; the desktop tests use Docker Desktop's Linux-container mode and Engine API 1.51.
 
@@ -79,9 +80,13 @@ macOS Apple Silicon:
 ./sample/htmxDashboard/build/bin/macosArm64/debugExecutable/htmxDashboard.kexe
 ```
 
-For Intel macOS substitute `MacosX64`/`macosX64`, or use `:sample:htmxDashboard:jvmRun`.
-The Intel target is deprecated upstream but retained in the SDK/dashboard matrix. The older
-terminalApp sample uses SuspendApp, which has no Intel macOS artifact; run that sample on JVM.
+On Intel Macs run the samples on the JVM. [Kotlin 2.5.0](https://kotlinlang.org/docs/whatsnew25.html)
+no longer compiles Native executables for Intel macOS.
+
+```bash
+./gradlew :sample:htmxDashboard:jvmRun
+./gradlew :sample:terminalApp:jvmRun
+```
 
 Both dashboard arguments are optional: `[docker-endpoint] [http-port]`. For example:
 
@@ -92,8 +97,9 @@ Both dashboard arguments are optional: `[docker-endpoint] [http-port]`. For exam
 ## Platform checks
 
 The scripts exercise the **main SDK**, including JSON requests, diagnostics, live logs, UTF-8
-exec with simultaneous input/output and repeated cancellation/close. They run on JVM, Native
-and Node for the host. Python 3 is needed for the fixture; Windows uses PowerShell 7.
+exec with simultaneous input/output and repeated cancellation/close. They run on JVM and
+Node.js on every host and also on Native for Windows x64, Apple Silicon and Linux x64.
+The fixture requires Python 3. Windows uses PowerShell 7.
 
 Without Docker (a real OS socket/pipe, with scripted daemon responses):
 
@@ -120,8 +126,9 @@ that exact container on exit. Existing containers and volumes are untouched. It 
 Linux-container daemon supporting API 1.51. The scripts fail rather than silently skip if the
 endpoint or fixture is unavailable.
 
-The Desktop SDK workflow covers Windows x64, macOS ARM64 and Intel macOS with the OS fixture,
-and builds dashboard artifacts. Real Docker Desktop feedback is a separate acceptance step.
+The Desktop SDK workflow checks the OS fixture and builds the JVM samples on Windows x64,
+macOS ARM64 and Intel macOS. It also builds the Native dashboard on Windows x64 and
+Apple Silicon. Real Docker Desktop feedback is a separate acceptance step.
 Compilation and mocked daemon responses alone do not establish Docker Desktop compatibility.
 
 ## Compatibility

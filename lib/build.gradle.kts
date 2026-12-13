@@ -67,9 +67,6 @@ kotlin {
 
     linuxX64()
     macosArm64()
-    // Intel macOS remains in the requested desktop matrix despite upstream target deprecation.
-    @Suppress("DEPRECATION")
-    macosX64()
     mingwX64()
 
     js {
@@ -170,7 +167,7 @@ tasks.named("linuxX64SourcesJar") {
     dependsOn("openApiGenerate")
 }
 
-listOf("macosArm64SourcesJar", "macosX64SourcesJar", "mingwX64SourcesJar").forEach { name ->
+listOf("macosArm64SourcesJar", "mingwX64SourcesJar").forEach { name ->
     tasks.named(name) { dependsOn("openApiGenerate") }
 }
 

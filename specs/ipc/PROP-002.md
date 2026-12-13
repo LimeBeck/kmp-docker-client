@@ -56,7 +56,7 @@ Test artifacts:
 - Dashboard HTTP/WebSocket, browser and UI acceptance are not SDK PR or release gates. Optional sample smoke checks are independent of library publication.
 
 ### Public API compatibility {#ci.abi}
-- The library enables Kotlin Gradle Plugin ABI validation, including JVM and KLib outputs for JS/Linux X64/macOS ARM64/macOS X64/Windows X64. Generated models are included without exclusions.
+- The library enables Kotlin Gradle Plugin ABI validation, including JVM and KLib outputs for JS/Linux X64/macOS ARM64/Windows X64. Generated models are included without exclusions.
 - Desktop integration (2026-09-17) uses `keepLocallyUnsupportedTargets=true`: retain reference declarations for targets that the local host cannot build. Any inferred declarations are provisional until validated against actual compiler output; cross-compiled KLib dumps are allowed. `checkKotlinAbi` runs in Linux and desktop CI; it does not replace host-specific native linking or runtime acceptance.
 - CI never runs `updateKotlinAbi`. Intentional API changes require reviewing the dump diff and updating migration documentation before refreshing the baseline locally.
 - ABI snapshots detect declaration changes, not behavioral, wire-format or all source-compatibility changes. Integration tests and release review remain required.
@@ -111,6 +111,7 @@ Test artifacts:
 - If release strategy changes (for example, adding PR trigger or changing publish target), update corresponding anchors first.
 
 ## Changelog {#changelog}
+- 2026-12-13: Kotlin 2.5.0 retires the Intel macOS KLib. Keep Intel desktop checks for JVM and NodeJS.
 - 2026-09-13: owner assigned AutoCloseable, KDoc and terminal scrollbar improvements to 1.0.1.
 - 2026-09-13: owner requested stable 1.0.0 preparation and a Dokka-integrated usage guide with compiled examples.
 - 2026-09-13: owner removed dashboard acceptance from SDK release scope; retained Kotlin SDK integration and isolated recovery checks.

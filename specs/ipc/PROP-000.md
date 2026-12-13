@@ -55,12 +55,13 @@ The owner authorized integration into the main SDK on 2026-09-17, before desktop
 - JVM
 - Linux X64
 - NodeJS
-- Native targets: macOS ARM64, macOS X64 and Windows X64; JVM and NodeJS use their host OS's local transport. Windows-container behavior is a separate acceptance concern. Desktop runtime evidence is tracked under FEAT-002 and WAL; target compilation is not acceptance.
+- Desktop Native targets include macOS ARM64 and Windows X64. JVM and NodeJS use the local OS transport, including Unix sockets on Intel macOS. Windows-container behavior is a separate acceptance concern. Desktop runtime evidence is tracked under FEAT-002 and WAL.
 
 ## Non-goals (current phase) {#nongoals}
 - TCP/TLS daemon connection support in core config.
 - Non-Docker OCI runtime abstractions.
 
 ## Changelog {#changelog}
+- 2026-12-13: owner approved Kotlin 2.5.0 and retiring Intel macOS Native while retaining JVM and NodeJS.
 - 2026-09-11: clarified versioned requests, error-body fallbacks, safe logging, and dashboard binding after review.
 - 2026-03-07: initial foundational spec created from existing implementation.

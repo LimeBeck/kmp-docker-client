@@ -30,22 +30,26 @@ else
     test -f "$work_dir/ready"
 fi
 export KMP_DESKTOP_CONTAINER="$container_id"
+runtimes=(jvm jsNode)
 case "$(uname -s)-$(uname -m)" in
-    Darwin-arm64) native=macosArm64 ;;
-    Darwin-x86_64) native=macosX64 ;;
-    Linux-x86_64) native=linuxX64 ;;
+    Darwin-arm64) runtimes+=(macosArm64) ;;
+    Darwin-x86_64) ;; # Kotlin 2.5 supports JVM and Node.js on Intel Macs.
+    Linux-x86_64) runtimes+=(linuxX64) ;;
     *) echo 'Unsupported test host' >&2; exit 2 ;;
 esac
-./gradlew -PdesktopTests :lib:jvmTest --tests '*DesktopTransportTest*' \
-    ":lib:${native}Test" --tests '*DesktopTransportTest*' \
-    :lib:jsNodeTest --tests '*DesktopTransportTest*' \
-    --warning-mode=fail --console=plain --max-workers=2
+tasks=()
+for runtime in "${runtimes[@]}"; do
+    tasks+=(":lib:${runtime}Test" --tests '*DesktopTransportTest*')
+done
+./gradlew -PdesktopTests "${tasks[@]}" --warning-mode=fail --console=plain --max-workers=2
 if [[ "$real_docker" == false ]]; then
+    # One ping and five rounds of inspect, logs, exec create and exec start.
+    expected=$(((1 + 5 * 4) * ${#runtimes[@]}))
     for _ in {1..100}; do
-        [[ "$(cat "$work_dir/ready")" == '63' ]] && break
+        [[ "$(cat "$work_dir/ready")" == "$expected" ]] && break
         kill -0 "$fixture_pid"
         sleep 0.05
     done
-    [[ "$(cat "$work_dir/ready")" == '63' ]] || { echo 'Expected all 63 requests/disconnects from three runtimes' >&2; exit 1; }
+    [[ "$(cat "$work_dir/ready")" == "$expected" ]] || { echo "Expected $expected requests/disconnects across ${runtimes[*]}" >&2; exit 1; }
     echo "Fixture log: $work_dir/fixture.log"
 fi

@@ -3,7 +3,7 @@
 </p>
 
 [![Maven Central](https://img.shields.io/maven-central/v/dev.limebeck.libs/docker-client)](https://central.sonatype.com/artifact/dev.limebeck.libs/docker-client)
-[![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-blue.svg?logo=kotlin)](https://kotlinlang.org)
 [![Ktor](https://img.shields.io/badge/ktor-3.6.2-orange.svg?logo=ktor)](https://ktor.io)
 
 A Kotlin Multiplatform Docker API client for managing a single Docker host, with coroutines, typed models and streaming operations.
@@ -25,7 +25,7 @@ dependencies {
 }
 ```
 
-For a Multiplatform project, put these dependencies in `commonMain.dependencies`. The Linux CI matrix covers **JVM 17+, Node.js and Linux X64 Native**. JVM and Node select a local Unix socket or Windows named pipe. Native targets also include macOS ARM64/X64 and Windows X64. See [desktop setup and validation status](docs/DESKTOP.md) for OS-specific tests and Docker Desktop acceptance. Use Kotlin 2.4.21 and Ktor 3.6.2. Requests use fixed Docker API **1.51**. TCP/TLS and browser JS are unsupported.
+For a Multiplatform project, put these dependencies in `commonMain.dependencies`. The Linux CI matrix covers **JVM 17+, Node.js and Linux X64 Native**. JVM and Node select a local Unix socket or Windows named pipe. Native targets also include macOS ARM64 and Windows X64. Use JVM or Node.js on Intel Macs. See [desktop setup and validation status](docs/DESKTOP.md) for OS-specific tests and Docker Desktop acceptance. Use Kotlin 2.5.0 and Ktor 3.6.2. Requests use fixed Docker API **1.51**. TCP/TLS and browser JS are unsupported.
 
 ## Quick start
 

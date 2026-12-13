@@ -20,7 +20,7 @@ dependencies {
 }
 ```
 
-Use Kotlin 2.4.21 and align any explicit Ktor dependencies with 3.6.2. Other compiler/dependency combinations are not part of the tested matrix. Do not select browser JS: the JS transport requires Node.js.
+Use Kotlin 2.5.0 and align any explicit Ktor dependencies with 3.6.2. Other compiler/dependency combinations are not part of the tested matrix. Do not select browser JS: the JS transport requires Node.js.
 
 ### Connect and list containers
 

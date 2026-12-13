@@ -4,7 +4,7 @@ This policy applies to the current **1.3.0** release and the previous 1.1.0, 1.0
 
 ## Supported scope and CI matrix
 
-Each client addresses one local Docker daemon through a Unix domain socket or Windows named pipe. JVM and Node use the host OS transport; Native targets include Linux X64, macOS ARM64/X64 and Windows X64. See [Desktop setup](DESKTOP.md) for defaults and validation status. Requests use Docker API **1.51**, with no automatic version negotiation. Older daemons that cannot serve 1.51 are unsupported. TCP/TLS, browser JavaScript, Windows ARM64 Native and automatic multi-host orchestration remain outside this target. Swarm cluster management, nodes, services, tasks, secrets and configs are supported through `client.swarm`; each client addresses one daemon. Resource operations require a manager; init/join/leave/unlock address the configured node. See [Swarm APIs](SWARM.md).
+Each client addresses one local Docker daemon through a Unix domain socket or Windows named pipe. JVM and Node use the host OS transport; Native targets include Linux X64, macOS ARM64 and Windows X64. On Intel Macs use the JVM or Node.js client. Kotlin 2.5.0 no longer compiles the Intel macOS Native target. See [Desktop setup](DESKTOP.md) for defaults and validation status. Requests use Docker API **1.51**, with no automatic version negotiation. Older daemons that cannot serve 1.51 are unsupported. TCP/TLS, browser JavaScript, Windows ARM64 Native and automatic multi-host orchestration remain outside this target. Swarm cluster management, nodes, services, tasks, secrets and configs are supported through `client.swarm`; each client addresses one daemon. Resource operations require a manager; init/join/leave/unlock address the configured node. See [Swarm APIs](SWARM.md).
 
 PR CI on Ubuntu 24.04 X64 runs the Cartesian product below. Every cell builds and tests the JVM, Node.js and Linux X64 targets, checks ABI, builds samples and generates Dokka:
 
@@ -17,7 +17,7 @@ PR CI on Ubuntu 24.04 X64 runs the Cartesian product below. Every cell builds an
 
 These are pinned regression targets, not a promise that every Docker patch release is tested. Docker 28.5 supports API 1.51; Docker 29.0 accepts it within its supported API range ([Docker API matrix](https://docs.docker.com/reference/api/engine/)). The workflow verifies `/v1.51/_ping` before testing. A compatible version range alone is not evidence that behavioral tests passed; inspect all four PR check results before merging.
 
-The library emits JVM 17 bytecode. The build uses Kotlin 2.4.21 and Ktor 3.6.2. Consumer builds with older Kotlin compilers or other Ktor versions are not covered by this matrix. Kotlin/JS is tested under Node.js, not a browser. The Docker/JDK matrix validates Linux X64 Native; desktop targets have separate OS-fixture checks and require real Docker Desktop acceptance. Release CI retains Docker 28.5.2 / JDK 21.
+The library emits JVM 17 bytecode. The build uses Kotlin 2.5.0 and Ktor 3.6.2. Consumer builds with older Kotlin compilers or other Ktor versions are not covered by this matrix. Kotlin/JS is tested under Node.js, not a browser. The Docker/JDK matrix validates Linux X64 Native; desktop targets have separate OS-fixture checks and require real Docker Desktop acceptance. Release CI retains Docker 28.5.2 / JDK 21.
 
 ## Migration notes for image and Compose operations
 
@@ -28,7 +28,7 @@ The library emits JVM 17 bytecode. The build uses Kotlin 2.4.21 and Ktor 3.6.2. 
 
 ## Public API baseline
 
-The Kotlin Gradle Plugin generates reference ABI dumps at `lib/api/lib.api` (JVM) and `lib/api/lib.klib.api` (JS/Linux X64/macOS ARM64/macOS X64/Windows X64 KLib). The built-in ABI DSL currently requires an explicit experimental opt-in. Generated OpenAPI models are part of the public API and are included. Run:
+The Kotlin Gradle Plugin generates reference ABI dumps at `lib/api/lib.api` (JVM) and `lib/api/lib.klib.api` (JS/Linux X64/macOS ARM64/Windows X64 KLib). The built-in ABI DSL currently requires an explicit experimental opt-in. Generated OpenAPI models are part of the public API and are included. Run:
 
 ```sh
 ./gradlew :lib:checkKotlinAbi --warning-mode=fail --console=plain --max-workers=2
@@ -62,4 +62,4 @@ Contracts: `spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-002.md#ci
 
 ## Desktop integration
 
-The main SDK also declares macOS ARM64/X64 and Windows X64 Native targets and selects platform-local endpoints for JVM/Node/Native. [Desktop setup](DESKTOP.md) describes defaults, configuration, tests and sealed-interface compatibility. The Linux matrix above records the 1.3.0 release baseline; desktop runtime acceptance is tracked independently.
+The main SDK also declares macOS ARM64 and Windows X64 Native targets and selects platform-local endpoints for JVM/Node/Native. [Desktop setup](DESKTOP.md) describes defaults, configuration, tests and sealed-interface compatibility. The Linux matrix above records the 1.3.0 release baseline; desktop runtime acceptance is tracked independently.

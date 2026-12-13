@@ -34,16 +34,16 @@ private class NativeUnixRawConnection(
         if (!closed.compareAndSet(false, true)) return
         jobs.forEach { it.cancel() }
         scope.cancel()
-        runCatching { shutdown(fd, SHUT_RDWR) }
+        shutdown(fd, SHUT_RDWR)
         // Keep the descriptor allocated until both I/O jobs stop using it.
         val remaining = AtomicInt(jobs.size)
         jobs.forEach { job ->
             job.invokeOnCompletion {
-                if (remaining.decrementAndFetch() == 0) runCatching { close(fd) }
+                if (remaining.decrementAndFetch() == 0) close(fd)
             }
         }
-        runCatching { (read as? ByteChannel)?.close() }
-        runCatching { (write as? ByteChannel)?.close() }
+        val _ = runCatching { (read as? ByteChannel)?.close() }
+        val _ = runCatching { (write as? ByteChannel)?.close() }
     }
 }
 

@@ -72,12 +72,12 @@ The owner selected macOS and Windows support for one future release on 2026-09-1
 #### Main-library desktop integration {#deferred.desktop-platforms.integration}
 On 2026-09-17 the owner requested integrating desktop support into the main library,
 including platform defaults, before their own runtime feedback. The SDK now targets
-macOS ARM64/X64 and Windows X64 Native, with JVM and Node adapters on both systems.
+macOS ARM64 and Windows X64 Native, with JVM and Node adapters on both systems.
 Default endpoint resolution, explicit overrides and local transport behavior follow
 `spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-000.md#runtime.endpoints`.
 The dashboard shares these defaults and supports JVM and the desktop Native targets.
-The terminal sample omits Intel macOS Native because its SuspendApp dependency lacks
-that artifact; JVM remains available there.
+On 2026-12-13 the owner approved retiring Intel macOS Native for Kotlin 2.5.0.
+Intel Macs retain JVM and Node.js SDK tests and both JVM samples.
 
 OS-fixture CI exercises the public SDK on Windows and both Mac architectures, including
 HTTP, diagnostics, streaming logs and concurrent UTF-8 exec I/O with repeated cancellation.
@@ -140,6 +140,7 @@ one-offs, and uses a 10-second stop/restart grace period. These controls are par
 - Acceptance: dashboard smoke tests for progress, failures, unavailable CLI/source files and explicit destructive options; SDK and backend integration gates remain independent of UI checks.
 
 ## Changelog {#changelog}
+- 2026-12-13: adopted Kotlin 2.5.0, retained Intel macOS JVM and Node.js checks, and limited macOS Native to Apple Silicon.
 - 2026-09-15: owner selected nullable service-set log filtering plus a single-service String overload; empty sets perform no Docker requests.
 - 2026-09-15: owner requested moving stage 1 Compose into lib and using filter/map for discovery; separate CLI backend remains a future option.
 - 2026-09-15: owner selected phased Compose support for both existing projects and compose.yaml lifecycle; recorded integration stages and acceptance gates.
