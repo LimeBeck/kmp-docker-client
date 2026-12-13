@@ -54,7 +54,8 @@ different daemon. Explicit config can override it.
 HTTP calls and exec/attach share the endpoint. Unix HTTP uses CIO. Named-pipe HTTP uses a
 Ktor engine with streaming uploads/downloads, chunked framing and one connection per request;
 it never opens a local TCP proxy or automatically retries mutations. JVM Windows uses JNA;
-Native Windows uses WinAPI; Node uses `net` pipes. Pipe cancellation retains native buffers
+Native Windows uses WinAPI. Node uses `net` pipes. For a finite socket timeout, a successful
+read or write resets the idle timer, including uploads awaiting a response. Pipe cancellation retains native buffers
 until the OS completes I/O. Stop collectors and close sessions before closing the client.
 
 ## Build and run the dashboard

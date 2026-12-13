@@ -22,6 +22,7 @@ The owner authorized integration into the main SDK on 2026-09-17, before desktop
 - Windows defaults to `\\.\pipe\docker_engine`. macOS prefers `$HOME/.docker/run/docker.sock` when present; use `/var/run/docker.sock` if only that path exists, otherwise retain the user Desktop path for useful diagnostics. Linux prefers an existing `$XDG_RUNTIME_DIR/docker.sock`, otherwise `/var/run/docker.sock`.
 - Resolve the endpoint once in DockerClientConfig; HTTP and raw connections share it. No background endpoint switching.
 - Named-pipe I/O supports concurrent reads/writes and cancellation; native buffers and handles remain allocated until pending operations complete. HTTP uploads/responses remain streaming and bounded; explicit request/connect/socket timeouts must be honored.
+- For named-pipe HTTP, successful reads or writes reset a finite socket idle deadline. A pending response read must allow a progressing upload.
 
 ## Serialization contract {#serialization}
 - JSON parser defaults must tolerate daemon/schema drift:
