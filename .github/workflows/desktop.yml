@@ -9,6 +9,7 @@ on:
       - 'lib/**'
       - 'sample/htmxDashboard/**'
       - 'scripts/*desktop*'
+      - 'scripts/preserve-test-reports.sh'
       - '**/*.gradle.kts'
       - 'gradle.properties'
       - 'gradle/**'
@@ -54,6 +55,9 @@ jobs:
       - name: SDK over a real macOS Unix socket (JVM, Native, Node)
         if: runner.os == 'macOS'
         run: bash scripts/test-desktop.sh
+      - name: Preserve JVM desktop fixture reports before rerunning jvmTest
+        shell: bash
+        run: bash scripts/preserve-test-reports.sh jvmTest
       - name: Default endpoint and pipe lifecycle tests
         shell: bash
         run: ./gradlew :lib:jvmTest --tests '*DefaultConnectionTest' --tests '*NamedPipeLifecycleTest' :lib:checkKotlinAbi --warning-mode=fail --console=plain --max-workers=2

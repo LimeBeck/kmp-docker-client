@@ -150,11 +150,13 @@ The Compose unit tests require no daemon:
 ./gradlew :lib:jvmTest --tests '*Compose*' :lib:jsNodeTest --tests '*Compose*' :lib:linuxX64Test --tests '*Compose*' :lib:checkKotlinAbi --warning-mode=fail
 ```
 
-Real-Compose tests use a unique disposable project against `/var/run/docker.sock`, regardless of
-the current Docker context. The harness creates two healthy worker replicas, a stopped service,
+Real-Compose tests use a unique disposable project. The harness pins the CLI, SDK and cleanup
+to one local Unix socket. It uses `DOCKER_HOST` when set, otherwise an existing
+`$XDG_RUNTIME_DIR/docker.sock` or `/var/run/docker.sock`. The control test checks the container ID
+against the CLI before changing state. The harness creates two healthy worker replicas, a stopped service,
 a one-off container, an unrelated container and a container with incomplete labels. A separate
-control service has a disposable named volume for data-retention checks. The harness removes
-its containers, network and volume on exit without restarting the daemon or touching existing projects.
+control service has a disposable named volume for data-retention checks. The services need no network and run with `network_mode: none`. The harness removes
+its containers and volume on exit without restarting the daemon or touching existing projects.
 
 ```shell
 scripts/with-compose-fixture.sh ./gradlew :lib:jvmTest --tests '*Compose*' :lib:jsNodeTest --tests '*Compose*' :lib:linuxX64Test --tests '*Compose*' --warning-mode=fail --console=plain --max-workers=2

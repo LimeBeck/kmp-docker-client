@@ -2,6 +2,7 @@ package dev.limebeck.libs.docker.compose
 
 import dev.limebeck.libs.docker.client.DockerClient
 import dev.limebeck.libs.docker.client.api.containers
+import dev.limebeck.libs.docker.client.dockerEnvironment
 import dev.limebeck.libs.docker.client.model.ContainerLogsParameters
 import dev.limebeck.libs.docker.client.model.ContainerState
 import dev.limebeck.libs.docker.client.model.Health
@@ -20,6 +21,8 @@ class ComposeIntegrationTest {
     fun controlsPreserveContainersVolumesAndOtherServices() = runTest(timeout = 60.seconds) {
         DockerClient().use { client ->
             val before = client.compose.getService(FIXTURE_PROJECT, "control").getOrThrow()!!.replicas.single()
+            assertEquals(requireNotNull(dockerEnvironment("KMP_COMPOSE_CONTROL_ID")), before.id,
+                "The SDK must see the same fixture as the Compose CLI")
             assertTrue(client.compose.start(FIXTURE_PROJECT, "control").getOrThrow().isSuccess)
             val info = client.containers.getInfo(before.id).getOrThrow()
             val token = client.compose.logs(FIXTURE_PROJECT, "control", ContainerLogsParameters(tail = "1"))

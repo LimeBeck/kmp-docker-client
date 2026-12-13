@@ -57,6 +57,7 @@ jobs:
           test -S "$socket_path"
           sudo ln -sfn "$socket_path" /var/run/docker.sock
           docker --host unix:///var/run/docker.sock version
+          echo "DOCKER_HOST=unix:///var/run/docker.sock" >> "$GITHUB_ENV"
           test "$(curl --fail --silent --show-error --unix-socket /var/run/docker.sock http://localhost/v1.51/_ping)" = "OK"
 
 
@@ -79,6 +80,10 @@ jobs:
         timeout-minutes: 8
         if: matrix.docker == 'v29.0.0' && matrix.java == '21'
         run: scripts/with-isolated-docker.sh ./gradlew :lib:daemonRestartTest --warning-mode=fail --console=plain --max-workers=2
+
+      - name: Preserve full test reports before the Swarm rerun
+        if: matrix.java == '21'
+        run: bash scripts/preserve-test-reports.sh jvmTest jsNodeTest linuxX64Test
 
       - name: Verify Swarm APIs
         if: matrix.java == '21'

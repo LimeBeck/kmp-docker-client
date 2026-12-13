@@ -27,7 +27,10 @@ Pipeline must include these sequential jobs:
 1. `build` running `./gradlew build`.
 2. `test` running `./gradlew :lib:allTests` and depending on `build`.
 
+The Compose harness pins setup, SDK tests and cleanup to the same local daemon. Verify the fixture's control container ID before lifecycle changes.
+
 Test artifacts:
+- Preserve all suites' XML before filtered reruns overwrite a Gradle task's report directory.
 - XML unit test reports from `lib/build/test-results/**/*.xml` must be uploaded even when tests fail (`if: always()`).
 - Both `build` and `test` jobs must upload their reports with distinct artifact names (`unit-test-results-build` and `unit-test-results-test`).
 - Report publication must run after both jobs reach a terminal state, including when `test` is skipped because `build` failed, and download only `unit-test-results-*` artifacts.
