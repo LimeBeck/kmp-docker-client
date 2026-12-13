@@ -8,18 +8,18 @@
 
 A Kotlin Multiplatform Docker API client for managing a single Docker host, with coroutines, typed models and streaming operations.
 
-**[User guide and API reference (Dokka)](https://limebeck.github.io/kmp-docker-client/)** · [Guide source](docs/USAGE.md) · [Compatibility](docs/COMPATIBILITY.md) · [Migration](docs/MIGRATION-1.0.0.md)
+**[User guide and API reference (Dokka)](https://limebeck.github.io/kmp-docker-client/)** · [Guide source](docs/USAGE.md) · [Compatibility](docs/COMPATIBILITY.md) · [Migration from 1.x](docs/USAGE.md#migrating-from-1x)
 
 ## Installation
 
-`1.3.0` adds all Swarm API 1.51 operations through `client.swarm`, including cluster management, services, tasks and logs. It also includes start/stop/restart controls for existing Compose containers. See the [Swarm guide](docs/SWARM.md) and [Compose guide](docs/COMPOSE.md).
+**2.0.0** adds Windows named pipes and macOS socket defaults. `DockerClient()` now reads `DOCKER_HOST` before selecting a platform default. When upgrading, [review endpoint selection and exhaustive Kotlin branches](docs/USAGE.md#migrating-from-1x).
 
 For a JVM project, add:
 
 ```kotlin
 repositories { mavenCentral() }
 dependencies {
-    implementation("dev.limebeck.libs:docker-client:1.3.0")
+    implementation("dev.limebeck.libs:docker-client:2.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("io.ktor:ktor-client-core:3.6.2")
 }
@@ -60,7 +60,7 @@ The [user guide](docs/USAGE.md) covers:
 
 Detailed guides: [container lifecycle](docs/CONTAINER-LIFECYCLE.md), [image progress](docs/IMAGE-PROGRESS.md), [stream recovery](docs/STREAM-RECOVERY.md).
 
-The [Compose API in 1.3.0](docs/COMPOSE.md), included in `lib`, provides discovery, logs and start/stop/restart controls for existing Compose projects on JVM, NodeJS and Linux X64, using the same Docker client and endpoint.
+The [Compose API](docs/COMPOSE.md) uses the same Docker client and endpoint to discover existing projects, inspect project snapshots, stream logs and start, stop or restart containers.
 
 ## API scope
 
@@ -80,7 +80,7 @@ Image callbacks report progress; only the final Result establishes the operation
 
 ## Development and documentation
 
-Use JDK 21 for development. The repository's default version is `1.3.0`; this setting does not publish artifacts. Versions live in `gradle/libs.versions.toml`. After changing Kotlin/JS dependencies, run `./gradlew kotlinUpgradeYarnLock` and commit the lockfile.
+Use JDK 21 for development. The default library version is `2.0.0` in `gradle.properties`. Dependency versions live in `gradle/libs.versions.toml`. After changing Kotlin/JS dependencies, run `./gradlew kotlinUpgradeYarnLock` and commit the lockfile.
 
 ```sh
 # Requires a local development Docker daemon. Set DOCKER_HOST to select its socket.
@@ -97,7 +97,7 @@ Documentation output is `lib/build/dokka/html`. `docs/USAGE.md` is included as t
 
 SDK integration tests may pull images and create temporary Docker resources. The separate `daemonRestartTest` runs only through `scripts/with-isolated-docker.sh`, which owns a disposable daemon; it never restarts the user's daemon. PR CI checks Docker 28.5.2/29.0.0 × JDK 17/21, ABI and warnings. Dashboard acceptance is not a release gate.
 
-Release tags `v<semver>` supply the Maven version and trigger the publication workflow. See [stable release checklist](docs/RELEASE-1.0.0.md), [RC evidence](docs/RC-ACCEPTANCE.md) and [project contracts](specs/ipc/README.md).
+Release tags `v<semver>` supply the Maven version and trigger the publication workflow. See the [2.0.0 release checklist](docs/RELEASE-2.0.0.md) and [project contracts](specs/ipc/README.md).
 
 ## License
 

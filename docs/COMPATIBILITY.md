@@ -1,6 +1,8 @@
 # Compatibility policy
 
-This policy applies to the current **1.3.0** release and the previous 1.1.0, 1.0.1, 1.0.0 and 1.0.0-rc releases. Version 1.3.0 adds Swarm cluster/resource APIs, Swarm logs and controls for existing Compose containers in the same library. Version 1.1.0 introduced Compose discovery and logs. Version 1.0.1 passed all four Docker/JDK PR matrix cells and release SDK checks; its metadata, JVM, JS and Linux X64 artifacts are available on Maven Central. Stable 1.0.0 passed the Docker/JDK PR matrix, ABI checks and release SDK tests with the same public API as the RC.
+**2.0.0** changes source compatibility and default connection behavior. The new `NamedPipeConnection` subtype requires a branch in exhaustive `when` expressions over `ConnectionConfig`. The default client now honors `DOCKER_HOST`, which can change the daemon an application controls. See [Migrating from 1.x](USAGE.md#migrating-from-1x) to preserve the previous Unix socket explicitly.
+
+Version 1.3.0 introduced Swarm APIs and controls for existing Compose containers. Version 1.1.0 introduced Compose discovery and logs. Version 1.0.1 passed all four Docker/JDK PR matrix cells and release SDK checks. Its metadata, JVM, JS and Linux X64 artifacts are available on Maven Central. Stable 1.0.0 passed the Docker/JDK PR matrix, ABI checks and release SDK tests with the same public API as the RC. See [Migration to 1.0.0](MIGRATION-1.0.0.md).
 
 ## Supported scope and CI matrix
 
@@ -62,4 +64,4 @@ Contracts: `spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-002.md#ci
 
 ## Desktop integration
 
-The main SDK also declares macOS ARM64 and Windows X64 Native targets and selects platform-local endpoints for JVM/Node/Native. [Desktop setup](DESKTOP.md) describes defaults, configuration, tests and sealed-interface compatibility. The Linux matrix above records the 1.3.0 release baseline; desktop runtime acceptance is tracked independently.
+The [desktop guide](DESKTOP.md) covers endpoint selection and host-specific tests. The [2.0.0 release checklist](RELEASE-2.0.0.md) tracks real Docker Desktop acceptance separately from the Linux matrix.

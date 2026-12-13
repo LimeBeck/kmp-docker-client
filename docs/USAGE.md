@@ -4,7 +4,7 @@
 
 KMP Docker Client provides coroutine-based access to a single Docker host. Start here for complete workflows, then use the package and class navigation below for individual API methods.
 
-This guide covers **1.3.0**, including Swarm cluster/resource APIs and logs, Compose discovery, multi-service logs and existing-container controls, `DockerClient.use`, connection diagnostics and exception context. Supported targets are JVM, Kotlin/JS on Node.js and Linux X64 Native, tested on Linux with Docker 28.5.2/29.0.0 and API 1.51. JVM bytecode targets Java 17. For platform defaults, Windows named pipes and macOS/Windows builds, see [Desktop setup](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/DESKTOP.md).
+This guide covers **2.0.0**. Use the client on JVM 17+, Kotlin/JS on Node.js, or Kotlin/Native on Linux X64, macOS ARM64 and Windows X64. Intel Macs support JVM and Node.js. The Linux test matrix covers Docker 28.5.2 and 29.0.0 with Engine API 1.51. See [Desktop setup](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/DESKTOP.md) for Windows and macOS.
 
 ### Install
 
@@ -13,7 +13,7 @@ Use Maven Central. In a Kotlin Multiplatform project, add the dependencies to `c
 ```kotlin
 repositories { mavenCentral() }
 dependencies {
-    implementation("dev.limebeck.libs:docker-client:1.3.0")
+    implementation("dev.limebeck.libs:docker-client:2.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("io.ktor:ktor-client-core:3.6.2")
     implementation("io.ktor:ktor-io:3.6.2")
@@ -26,7 +26,7 @@ Use Kotlin 2.5.0 and align any explicit Ktor dependencies with 3.6.2. Other comp
 
 The process needs access to the configured Unix socket or local Windows named pipe. Explicit connection settings override `DOCKER_HOST` and the [platform defaults](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/DESKTOP.md#default-connection). Docker contexts are not read. TCP/TLS is unsupported. API 1.51 is fixed; no negotiation is performed.
 
-All following examples use these imports. The examples are suspending functions to call from your application's coroutine scope; a JVM command-line program can call them inside `runBlocking`.
+Call the suspending examples from your application's coroutine scope. A JVM command-line program can use `runBlocking`. The following imports apply throughout this guide.
 
 <!-- compile-sample -->
 ```kotlin
@@ -39,10 +39,8 @@ import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
-suspend fun listContainers(socketPath: String = "/var/run/docker.sock") {
-    DockerClient(DockerClientConfig(
-        connectionConfig = DockerClientConfig.ConnectionConfig.SocketConnection(socketPath),
-    )).use { docker ->
+suspend fun listContainers(config: DockerClientConfig = DockerClientConfig()) {
+    DockerClient(config).use { docker ->
         docker.system.ping().getOrThrow()
         docker.containers.getList().getOrThrow().forEach { println(it.names) }
     }
@@ -53,7 +51,35 @@ suspend fun listContainers(socketPath: String = "/var/run/docker.sock") {
 
 Reuse a client for an application lifecycle. Stop and join your collectors and close interactive sessions before calling `docker.close()` at shutdown. `DockerClient` implements `AutoCloseable`; raw terminal sessions have their own lifetime and must be closed separately. Examples below receive an application-owned `docker` client.
 
-API entry points: [DockerClient][dev.limebeck.libs.docker.client.DockerClient], [Containers][dev.limebeck.libs.docker.client.api.Containers], [Images][dev.limebeck.libs.docker.client.api.Images], [Volumes][dev.limebeck.libs.docker.client.api.Volumes], [Networks][dev.limebeck.libs.docker.client.api.Networks], [Exec][dev.limebeck.libs.docker.client.api.Exec] and [System][dev.limebeck.libs.docker.client.api.System]. Import `api.*` to bring the `containers`, `images`, `volumes`, `networks`, `exec` and `system` extension properties into scope.
+### Migrating from 1.x
+
+In 1.3.0 the default socket was `/var/run/docker.sock`. In 2.0.0 a nonblank `DOCKER_HOST` can select a different daemon. Unsupported values such as TCP URLs fail during configuration. To keep the previous Unix endpoint regardless of the environment, pass it explicitly. Unix socket paths must be absolute and contain no NUL characters.
+
+<!-- compile-sample -->
+```kotlin
+suspend fun listOnOriginalSocket() {
+    listContainers(DockerClientConfig(
+        connectionConfig = DockerClientConfig.ConnectionConfig.SocketConnection("/var/run/docker.sock")
+    ))
+}
+```
+
+If your code matches every subtype of `ConnectionConfig` in a `when` expression, add a branch for Windows named pipes.
+
+<!-- compile-sample -->
+```kotlin
+fun transportName(connection: DockerClientConfig.ConnectionConfig): String =
+    when (connection) {
+        is DockerClientConfig.ConnectionConfig.SocketConnection -> "Unix socket"
+        is DockerClientConfig.ConnectionConfig.NamedPipeConnection -> "Windows named pipe"
+    }
+```
+
+Review [image push tags, archive ownership and timeouts](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/COMPATIBILITY.md#migration-notes-for-image-and-compose-operations) before upgrading callers that stream data or wait for container operations.
+
+### API entry points
+
+[DockerClient][dev.limebeck.libs.docker.client.DockerClient] exposes [Containers][dev.limebeck.libs.docker.client.api.Containers], [Images][dev.limebeck.libs.docker.client.api.Images], [Volumes][dev.limebeck.libs.docker.client.api.Volumes], [Networks][dev.limebeck.libs.docker.client.api.Networks], [Exec][dev.limebeck.libs.docker.client.api.Exec] and [System][dev.limebeck.libs.docker.client.api.System]. Import `api.*` to bring the `containers`, `images`, `volumes`, `networks`, `exec` and `system` extension properties into scope.
 
 ### Results and exceptions
 

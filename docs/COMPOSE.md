@@ -1,16 +1,16 @@
 # Compose integration
 
-Stage 1 adds the `dev.limebeck.libs.docker.compose` package inside `lib` for JVM, NodeJS and Linux X64.
+The `dev.limebeck.libs.docker.compose` package ships in the Docker client library.
 It uses the existing Engine client and adds no runtime dependencies.
 Contract: `spec://io.github.limebeck.kmp-docker-client/specs/ipc/FEAT-002.md#deferred.compose.discovery`.
 
 ## Availability
 
-Discovery and logs were introduced in **1.1.0**. Existing-container controls are available in **1.3.0**
-inside the same artifact; no separate Compose module is needed.
+Discovery and logs were introduced in **1.1.0** and existing-container controls in **1.3.0**.
+Version **2.0.0** adds `getProjectSnapshot` to reuse the inspection data for a project.
 
 ```kotlin
-implementation("dev.limebeck.libs:docker-client:1.3.0")
+implementation("dev.limebeck.libs:docker-client:2.0.0")
 ```
 
 Use `implementation(project(":lib"))` when working in this repository.
@@ -104,7 +104,7 @@ SDK `getOrThrow` behavior; errors during streaming preserve the original SDK exc
 
 ## Existing-container controls
 
-Version **1.3.0** provides `start`, `stop` and `restart` in the same package.
+Use `start`, `stop` and `restart` to control existing project containers.
 
 ```kotlin
 val report = docker.compose.restart(

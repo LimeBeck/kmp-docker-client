@@ -73,7 +73,7 @@ Test artifacts:
   - Maven Central credentials: `OSSRH_USERNAME`, `OSSRH_PASSWORD`
 
 ### Development version {#publish.development}
-- The default `libVersion` in `gradle.properties` is `1.3.0`, the owner-authorized Swarm release target (2026-09-16).
+- The default `libVersion` in `gradle.properties` is `2.0.0`. The new connection subtype affects exhaustive Kotlin expressions and the default endpoint now honors `DOCKER_HOST`.
 - Release tags continue to override this default through `-PlibVersion`; changing the default does not publish a release.
 
 ## Test results publication contract {#test-results}
@@ -111,6 +111,7 @@ Test artifacts:
 - If release strategy changes (for example, adding PR trigger or changing publish target), update corresponding anchors first.
 
 ## Changelog {#changelog}
+- 2026-12-13: set the development version to 2.0.0 for desktop support and the changes to connection handling. The release tag remains the source of the published version.
 - 2026-12-13: Kotlin 2.5.0 retires the Intel macOS KLib. Keep Intel desktop checks for JVM and NodeJS.
 - 2026-09-13: owner assigned AutoCloseable, KDoc and terminal scrollbar improvements to 1.0.1.
 - 2026-09-13: owner requested stable 1.0.0 preparation and a Dokka-integrated usage guide with compiled examples.

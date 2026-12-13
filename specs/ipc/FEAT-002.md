@@ -59,7 +59,7 @@ This target was accepted by the project owner. Complete Docker API coverage is n
 The missing-domain exploration in `spec://io.github.limebeck.kmp-docker-client/specs/ipc/FEAT-001.md#phases` is deferred behind this goal. It must not displace the single-host readiness work unless the project owner revises the priority.
 
 ### macOS and Windows release {#deferred.desktop-platforms}
-The owner selected macOS and Windows support for one future release on 2026-09-13. Deliver JVM and Kotlin/Native support for both operating systems together; a JVM-only release does not complete this milestone. The release number and date remain unassigned, and this work does not expand the current 1.0.0-rc acceptance scope.
+The owner selected macOS and Windows support for one release on 2026-09-13. The milestone targets 2.0.0 and requires JVM and Kotlin/Native support for both operating systems. The release date remains open.
 
 - Establish the supported CPU/OS matrix, including macOS Apple Silicon/Intel and Windows native target availability, before implementation. Any target limitation must be explicit in the release scope.
 - Support local Docker Desktop connections: Unix domain sockets on macOS and Windows named pipes for native Windows processes. WSL2 support alone does not satisfy Windows support.
@@ -83,7 +83,8 @@ OS-fixture CI exercises the public SDK on Windows and both Mac architectures, in
 HTTP, diagnostics, streaming logs and concurrent UTF-8 exec I/O with repeated cancellation.
 Real Docker Desktop acceptance and native publication/consumption remain separate gates;
 cross-compilation alone does not complete the milestone. See `docs/DESKTOP.md` for both
-fixture and real-daemon commands. Release version/date remain unassigned.
+fixture and real-daemon commands. The version follows
+`spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-002.md#publish.development`.
 
 ### Diagnostics integration with existing API extensions {#deferred.api-extensions}
 API extensions already exist through extension properties and the public api() delegate with ApiCacheHolder/ApiDelegate; built-in API groups use the same mechanism. Preserve this mechanism and its existing usage patterns. The work here is to integrate safe diagnostics with extensions, not to introduce a replacement extension framework. Release number and date remain unassigned.
@@ -140,6 +141,7 @@ one-offs, and uses a 10-second stop/restart grace period. These controls are par
 - Acceptance: dashboard smoke tests for progress, failures, unavailable CLI/source files and explicit destructive options; SDK and backend integration gates remain independent of UI checks.
 
 ## Changelog {#changelog}
+- 2026-12-13: assigned the desktop milestone to 2.0.0, retaining real Docker Desktop acceptance and publication checks.
 - 2026-12-13: adopted Kotlin 2.5.0, retained Intel macOS JVM and Node.js checks, and limited macOS Native to Apple Silicon.
 - 2026-09-15: owner selected nullable service-set log filtering plus a single-service String overload; empty sets perform no Docker requests.
 - 2026-09-15: owner requested moving stage 1 Compose into lib and using filter/map for discovery; separate CLI backend remains a future option.
