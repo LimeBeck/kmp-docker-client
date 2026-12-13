@@ -126,7 +126,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.logback)
         }
-        jvmMain.dependencies { implementation("net.java.dev.jna:jna:5.14.0") }
+        jvmMain.dependencies { implementation(libs.jna) }
     }
 
     //https://kotlinlang.org/docs/native-objc-interop.html#export-of-kdoc-comments-to-generated-objective-c-headers

@@ -3,8 +3,8 @@
 </p>
 
 [![Maven Central](https://img.shields.io/maven-central/v/dev.limebeck.libs/docker-client)](https://central.sonatype.com/artifact/dev.limebeck.libs/docker-client)
-[![Kotlin](https://img.shields.io/badge/kotlin-2.4.20-blue.svg?logo=kotlin)](https://kotlinlang.org)
-[![Ktor](https://img.shields.io/badge/ktor-3.5.2-orange.svg?logo=ktor)](https://ktor.io)
+[![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin)](https://kotlinlang.org)
+[![Ktor](https://img.shields.io/badge/ktor-3.6.2-orange.svg?logo=ktor)](https://ktor.io)
 
 A Kotlin Multiplatform Docker API client for managing a single Docker host, with coroutines, typed models and streaming operations.
 
@@ -21,11 +21,11 @@ repositories { mavenCentral() }
 dependencies {
     implementation("dev.limebeck.libs:docker-client:1.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    implementation("io.ktor:ktor-client-core:3.5.2")
+    implementation("io.ktor:ktor-client-core:3.6.2")
 }
 ```
 
-For a Multiplatform project, put these dependencies in `commonMain.dependencies`. The Linux CI matrix covers **JVM 17+, Node.js and Linux X64 Native**. JVM and Node select a local Unix socket or Windows named pipe. Native targets also include macOS ARM64/X64 and Windows X64. See [desktop setup and validation status](docs/DESKTOP.md) for OS-specific tests and Docker Desktop acceptance. Use Kotlin 2.4.20 and Ktor 3.5.2. Requests use fixed Docker API **1.51**. TCP/TLS and browser JS are unsupported.
+For a Multiplatform project, put these dependencies in `commonMain.dependencies`. The Linux CI matrix covers **JVM 17+, Node.js and Linux X64 Native**. JVM and Node select a local Unix socket or Windows named pipe. Native targets also include macOS ARM64/X64 and Windows X64. See [desktop setup and validation status](docs/DESKTOP.md) for OS-specific tests and Docker Desktop acceptance. Use Kotlin 2.4.21 and Ktor 3.6.2. Requests use fixed Docker API **1.51**. TCP/TLS and browser JS are unsupported.
 
 ## Quick start
 

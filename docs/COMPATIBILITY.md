@@ -17,7 +17,7 @@ PR CI on Ubuntu 24.04 X64 runs the Cartesian product below. Every cell builds an
 
 These are pinned regression targets, not a promise that every Docker patch release is tested. Docker 28.5 supports API 1.51; Docker 29.0 accepts it within its supported API range ([Docker API matrix](https://docs.docker.com/reference/api/engine/)). The workflow verifies `/v1.51/_ping` before testing. A compatible version range alone is not evidence that behavioral tests passed; inspect all four PR check results before merging.
 
-The library emits JVM 17 bytecode. The build uses Kotlin 2.4.20 and Ktor 3.5.2. Consumer builds with older Kotlin compilers or other Ktor versions are not covered by this matrix. Kotlin/JS is tested under Node.js, not a browser. The Docker/JDK matrix validates Linux X64 Native; desktop targets have separate OS-fixture checks and require real Docker Desktop acceptance. Release CI retains Docker 28.5.2 / JDK 21.
+The library emits JVM 17 bytecode. The build uses Kotlin 2.4.21 and Ktor 3.6.2. Consumer builds with older Kotlin compilers or other Ktor versions are not covered by this matrix. Kotlin/JS is tested under Node.js, not a browser. The Docker/JDK matrix validates Linux X64 Native; desktop targets have separate OS-fixture checks and require real Docker Desktop acceptance. Release CI retains Docker 28.5.2 / JDK 21.
 
 ## Migration notes for image and Compose operations
 

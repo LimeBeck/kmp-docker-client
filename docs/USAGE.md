@@ -15,12 +15,12 @@ repositories { mavenCentral() }
 dependencies {
     implementation("dev.limebeck.libs:docker-client:1.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    implementation("io.ktor:ktor-client-core:3.5.2")
-    implementation("io.ktor:ktor-io:3.5.2")
+    implementation("io.ktor:ktor-client-core:3.6.2")
+    implementation("io.ktor:ktor-io:3.6.2")
 }
 ```
 
-Use Kotlin 2.4.20 and align any explicit Ktor dependencies with 3.5.2. Other compiler/dependency combinations are not part of the tested matrix. Do not select browser JS: the JS transport requires Node.js.
+Use Kotlin 2.4.21 and align any explicit Ktor dependencies with 3.6.2. Other compiler/dependency combinations are not part of the tested matrix. Do not select browser JS: the JS transport requires Node.js.
 
 ### Connect and list containers
 
