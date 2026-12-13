@@ -42,6 +42,6 @@ Success is the returned successful `Result` after response completion. An HTTP 2
 
 Use a coroutine job or `withTimeout` to bound an operation. The request has no duration or socket-idle timeout while waiting for progress. Cancelling the job closes the response, including cancellation while the callback is suspended. Docker may already have changed local images or pushed layers: cancellation is not rollback. Inspect daemon/registry state before retrying. Loading consumes its archive channel once; supply a fresh channel for a new attempt.
 
-CIO can report a disconnect between complete HTTP chunks as normal EOF even when a terminating chunk is missing. The client detects short Content-Length responses and reported transport failures, but cannot prove completion in that ambiguous case. Applications requiring confirmation should inspect the expected image/digest after completion.
+The client detects short Content-Length responses and transport failures reported by the engine. JVM CIO 3.6.2 detects a missing terminal chunk even after a complete HTTP data chunk. Detection can vary by transport. Applications requiring confirmation should inspect the expected image or digest after completion.
 
 Contract: `spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-001.md#images.progress`.

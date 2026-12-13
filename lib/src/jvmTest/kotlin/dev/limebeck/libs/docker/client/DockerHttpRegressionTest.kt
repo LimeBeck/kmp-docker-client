@@ -18,6 +18,8 @@ import io.ktor.utils.io.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import org.slf4j.LoggerFactory
+import java.io.EOFException
+import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.io.encoding.Base64
 import kotlin.test.*
@@ -26,6 +28,7 @@ import kotlin.test.*
  * Regression coverage:
  * spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-000.md#auth.logging
  * spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-001.md#errors.streams
+ * spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-001.md#errors.streams.recovery
  * spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-001.md#images.progress
  */
 class DockerHttpRegressionTest {
@@ -114,16 +117,21 @@ class DockerHttpRegressionTest {
         }
     }
 
-    @Test fun disconnectBetweenCompleteChunksSupportsEofRecovery() = runBlocking {
+    @Test fun missingTerminalChunkFailsAndAllowsExplicitResubscription() = runBlocking {
+        val headers = mapOf("Transfer-Encoding" to "chunked")
+        val chunk = "3\r\n{}\n\r\n"
         for (kind in listOf("logs", "stats", "events")) {
             withDaemon(*streamReplies(kind,
-                DockerReply("3\r\n{}\n\r\n", headers = mapOf("Transfer-Encoding" to "chunked")),
-                DockerReply("{}\n")
-            )) { client, _ ->
+                DockerReply(chunk, headers = headers),
+                DockerReply(chunk + "0\r\n\r\n", headers = headers)
+            )) { client, daemon ->
                 val source = stream(client, kind)
-                // CIO reports EOF at a complete chunk boundary without requiring the terminal zero chunk.
+                val failure = assertFailsWith<IOException> { source.toList() }
+                assertTrue(generateSequence<Throwable>(failure) { it.cause }.any { it is EOFException })
+                val initialRequests = if (kind == "logs") 2 else 1
+                assertEquals(initialRequests, daemon.requests.size)
                 assertEquals(1, source.toList().size)
-                assertEquals(1, source.toList().size)
+                assertEquals(initialRequests + 1, daemon.requests.size)
             }
         }
     }

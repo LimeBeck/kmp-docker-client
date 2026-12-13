@@ -133,11 +133,12 @@ Must provide:
 - Stream readers apply backpressure without an internal output queue. Idle streams have no request-duration or socket-idle timeout; callers own cancellation/deadlines.
 - Stats reject malformed JSON. Events continue to skip malformed JSON records. Complete final JSON records without a newline are accepted; transport failures must propagate even at EOF.
 - Docker `uint64` and `uint32` counters must generate Kotlin `ULong` and `UInt`, including nested stats fields, so CPU/memory/network counters do not overflow 32-bit signed integers.
-- CIO reports a disconnect between complete HTTP chunks as EOF, even without a terminal zero chunk. Applications must therefore handle both EOF and exceptions when recovering a live subscription.
+- Applications must handle both EOF and exceptions when recovering a live subscription. JVM CIO 3.6.2 reports a missing terminal zero chunk as a transport failure even after a complete data chunk.
 - Clean EOF completes normally. There is no implicit retry on errors or EOF. Each new collection opens a new stream request; after daemon recovery an application can resubscribe explicitly.
 - Event recovery should resume from a saved timestamp with overlap/deduplication and refresh resource state, since event history is finite. Logs need an explicit since/tail policy; stats may simply resubscribe. Cancellation and downstream errors must not trigger retries.
 
 ## Changelog {#changelog}
+- 2026-12-13: recorded the JVM CIO 3.6.2 change in missing-chunk detection. Transport failures still propagate and recovery remains explicit.
 - 2026-09-12: corrected nullable storage metadata for Docker 29 and removed the library logger dependency requiring Java 21.
 - 2026-09-12: owner requested generic operation-specific aux; push now uses ImagePushResult, create/load use Unit, with no JSON fields in public progress models.
 - 2026-09-12: owner requested explicit serializable image progress models instead of a raw JSON wrapper; invalid counts are rejected rather than treated as absent.

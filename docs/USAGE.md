@@ -249,7 +249,7 @@ HTTP diagnostics mask credential headers and exclude `/auth` exchanges and bodie
 
 ### Disconnection and recovery
 
-The SDK does not retry/reconnect automatically. Live streams can finish with normal EOF as well as an exception; CIO cannot distinguish every disconnect between complete HTTP chunks from a clean end. Treat either as a reason to reconcile if the subscription should still be live. Use bounded backoff with jitter for selected transient failures, and propagate cancellation, decoding failures and consumer errors.
+The SDK does not retry or reconnect automatically. Live streams can finish with normal EOF or an exception. JVM CIO 3.6.2 reports a missing terminal HTTP chunk as a transport failure even after a complete record. Reconcile after either outcome if the subscription should still be live. Use bounded backoff with jitter for selected transient failures, and propagate cancellation, decoding failures and consumer errors.
 
 Refresh a snapshot after reconnect. Recreate event subscriptions using a saved timestamp with a small overlap and deduplicate; Docker event history is finite. Choose log `since`/`tail` to control replay, and re-prepare logs after container replacement. Reset your stats baseline. Start a new terminal explicitly without replaying commands. Read [recovery and tested boundaries](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/STREAM-RECOVERY.md).
 
