@@ -7,6 +7,7 @@ import dev.limebeck.libs.docker.client.DockerClientConfig.Auth
 import dev.limebeck.libs.docker.client.api.AUTH_HEADER
 import dev.limebeck.libs.docker.client.api.resolveServerForRegistry
 import dev.limebeck.libs.docker.client.dsl.ApiCacheHolder
+import dev.limebeck.libs.docker.client.dsl.ClientApiCache
 import dev.limebeck.libs.docker.client.model.ImageProgress
 import dev.limebeck.libs.docker.client.model.ErrorResponse
 import dev.limebeck.libs.docker.client.model.DockerApiException
@@ -15,6 +16,8 @@ import dev.limebeck.libs.docker.client.model.asError
 import dev.limebeck.libs.docker.client.model.asSuccess
 import dev.limebeck.libs.docker.client.socket.DockerRawConnection
 import dev.limebeck.libs.docker.client.socket.openRawConnectionUnix
+import dev.limebeck.libs.docker.client.socket.openRawConnectionNamedPipe
+import dev.limebeck.libs.docker.client.socket.DockerEngineFactory
 import io.ktor.util.logging.KtorSimpleLogger
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
@@ -34,12 +37,12 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.io.encoding.Base64
 
 /**
- * Client for one Docker host, using fixed API version 1.51 and a Unix socket.
+ * Client for one Docker host, using fixed API version 1.51 and a local socket or named pipe.
  *
  * Reuse an instance for application-scoped work, or use Kotlin `use` for a short-lived client.
  * [close] shuts down the owned HTTP client; raw exec/attach sessions must be closed separately.
@@ -61,13 +64,13 @@ open class DockerClient(
 
     val json = config.json
 
-    override val apiCache: MutableMap<Any, Any> = mutableMapOf()
+    override val apiCache: MutableMap<Any, Any> = ClientApiCache()
 
     /**
      * Owned Ktor HTTP client. Prefer [close] or `use` for lifecycle management.
      * Changing its configuration can affect all API groups sharing this client.
      */
-    val client = HttpClient(CIO) {
+    val client = HttpClient(DockerEngineFactory(config.connectionConfig)) {
         HttpResponseValidator {
             handleResponseExceptionWithRequest { failure, request ->
                 throw failure.withDockerContext(operationContext(
@@ -100,6 +103,7 @@ open class DockerClient(
                     url("http://localhost")
                     unixSocket(config.connectionConfig.socketPath)
                 }
+                is DockerClientConfig.ConnectionConfig.NamedPipeConnection -> url("http://localhost")
             }
         }
         install(ContentNegotiation) {
@@ -211,11 +215,15 @@ open class DockerClient(
                 return ErrorResponse("Invalid Docker image progress response").asError()
                     .withOperationContext(operationContext(DockerFailureStage.STREAM), failure)
             } ?: return ErrorResponse("Invalid Docker image progress response").asError().withOperationContext(operationContext(DockerFailureStage.STREAM))
-            val detail = (message["errorDetail"] as? JsonObject)?.get("message") as? JsonPrimitive
-            val legacyError = message["error"] as? JsonPrimitive
-            val error = detail?.contentOrNull?.takeIf { it.isNotBlank() }
-                ?: legacyError?.contentOrNull?.takeIf { it.isNotBlank() }
-            if (error != null) return ErrorResponse(error).asError().withOperationContext(operationContext(DockerFailureStage.STREAM))
+            val detail = message["errorDetail"]?.takeUnless { it is JsonNull }
+            val legacy = message["error"]?.takeUnless { it is JsonNull }
+            if (detail != null || legacy != null) {
+                val error = listOf((detail as? JsonObject)?.get("message"), legacy)
+                    .filterIsInstance<JsonPrimitive>()
+                    .firstOrNull { it.isString && it.content.isNotBlank() }?.content
+                return ErrorResponse(error ?: "Invalid Docker image progress error").asError()
+                    .withOperationContext(operationContext(DockerFailureStage.STREAM))
+            }
             val progress = try {
                 json.decodeFromJsonElement(ImageProgress.serializer(auxSerializer), message)
             } catch (failure: SerializationException) {
@@ -250,6 +258,7 @@ open class DockerClient(
             is DockerClientConfig.ConnectionConfig.SocketConnection -> {
                 setCapability(UnixSocketCapability, UnixSocketSettings(config.connectionConfig.socketPath))
             }
+            is DockerClientConfig.ConnectionConfig.NamedPipeConnection -> Unit
         }
     }
 
@@ -274,11 +283,12 @@ open class DockerClient(
         }
         header(
             AUTH_HEADER,
-            Base64.encode(json.encodeToString(authHeader).toByteArray())
+            Base64.UrlSafe.encode(json.encodeToString(authHeader).encodeToByteArray())
         )
     }
 
     suspend fun openRawConnection(): DockerRawConnection = when (config.connectionConfig) {
+        is DockerClientConfig.ConnectionConfig.NamedPipeConnection -> openRawConnectionNamedPipe(config.connectionConfig.pipePath)
         is DockerClientConfig.ConnectionConfig.SocketConnection -> {
             logger.debug("Open raw socket connection")
             openRawConnectionUnix(config.connectionConfig.socketPath)

@@ -102,14 +102,17 @@ fun DockerClient.diagnoseFailure(failure: Throwable): ConnectionDiagnostic {
         Regex("^(?:connect\\(.*\\)|Unix socket (?:read|write)) failed: errno=(\\d+)$")
             .matchEntire(it.message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
     }
+    val win32 = chain.firstNotNullOfOrNull {
+        Regex("^(?:CreateFileW|Pipe I/O) failed: Win32 (\\d+)$").matchEntire(it.message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+    }
     val problem = when {
-        nativeErrno == 110 || names.any { it.endsWith("TimeoutException") } -> ConnectionProblem.TIMEOUT
-        nativeErrno in listOf(1, 13) || names.any { it == "AccessDeniedException" } ||
+        nativeErrno in listOf(60, 110) || names.any { it.endsWith("TimeoutException") } -> ConnectionProblem.TIMEOUT
+        win32 == 5 || nativeErrno in listOf(1, 13) || names.any { it == "AccessDeniedException" } ||
             text.contains("permission denied") || text.contains("eacces") -> ConnectionProblem.PERMISSION_DENIED
-        nativeErrno == 2 || names.any { it == "NoSuchFileException" } ||
+        win32 in listOf(2, 3) || nativeErrno == 2 || names.any { it == "NoSuchFileException" } ||
             text.contains("no such file or directory") || text.contains("enoent") -> ConnectionProblem.SOCKET_NOT_FOUND
-        nativeErrno == 111 || text.contains("connection refused") || text.contains("econnrefused") -> ConnectionProblem.CONNECTION_REFUSED
-        nativeErrno in listOf(32, 104) || text.contains("connection reset") || text.contains("broken pipe") ||
+        nativeErrno in listOf(61, 111) || text.contains("connection refused") || text.contains("econnrefused") -> ConnectionProblem.CONNECTION_REFUSED
+        win32 in listOf(109, 232, 233) || nativeErrno in listOf(32, 54, 104) || text.contains("connection reset") || text.contains("broken pipe") ||
             text.contains("econnreset") || text.contains("epipe") -> ConnectionProblem.CONNECTION_LOST
         else -> ConnectionProblem.UNKNOWN
     }
@@ -122,8 +125,8 @@ private fun DockerClient.diagnostic(
 ): ConnectionDiagnostic {
     val (message, suggestion) = when (problem) {
         ConnectionProblem.NONE -> "Docker API ${DockerClient.API_VERSION} is reachable." to "The connection is ready for Docker requests."
-        ConnectionProblem.SOCKET_NOT_FOUND -> "Docker socket was not found." to "Check the configured path and whether Docker is running; rootless Docker may use a different socket."
-        ConnectionProblem.PERMISSION_DENIED -> "Access to Docker was denied." to "Check process permissions for the socket and any daemon authorization policy."
+        ConnectionProblem.SOCKET_NOT_FOUND -> "Docker endpoint was not found." to "Check the socket or named-pipe path and whether Docker is running; Docker Desktop and rootless Docker may use a different endpoint."
+        ConnectionProblem.PERMISSION_DENIED -> "Access to Docker was denied." to "Check process permissions for the socket or named pipe and any daemon authorization policy."
         ConnectionProblem.CONNECTION_REFUSED -> "No Docker listener accepted the connection." to "Check daemon state and whether the socket is stale or points to another Docker installation."
         ConnectionProblem.CONNECTION_LOST -> "The Docker connection was interrupted." to "Check daemon state, reconcile resources and explicitly reopen subscriptions; do not blindly replay mutations."
         ConnectionProblem.TIMEOUT -> "Docker did not respond within the probe or transport timeout." to "Check daemon load and socket configuration before choosing a longer timeout."

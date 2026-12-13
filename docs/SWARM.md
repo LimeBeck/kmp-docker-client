@@ -1,6 +1,6 @@
 # Swarm APIs
 
-Available in **1.3.0** (`dev.limebeck.libs:docker-client:1.3.0`).
+Swarm support was introduced in **1.3.0**. Use `dev.limebeck.libs:docker-client:2.0.0` for the current SDK.
 
 Swarm resource APIs are grouped under `docker.swarm`:
 

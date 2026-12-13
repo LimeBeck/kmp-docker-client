@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { JSDOM } = require('jsdom');
-const source = (file) => readFileSync(join(__dirname, '../src/linuxX64Main/kotlin', file), 'utf8');
+const source = (file) => readFileSync(join(__dirname, '../src/commonMain/kotlin', file), 'utf8');
 const script = (file) => source(file).split('"""')[1].replaceAll('$elementId', 'stream-test');
 function shell(content, url = 'http://localhost/containers') {
   const dom = new JSDOM(`<div id="alerts"></div><div id="request-status"></div><button id="theme-toggle"><span data-theme-sun>Sun</span><span data-theme-moon hidden>Moon</span></button><nav><a href="/containers" data-section="/containers">Containers</a><a href="/images" data-section="/images">Images</a></nav><main id="main-content">${content}</main><dialog id="confirm-dialog"><h2 id="confirm-title"></h2><p id="confirm-message"></p><label id="confirm-label"><input id="confirm-input"></label><button id="confirm-submit">Confirm</button></dialog>`, { url, runScripts: 'outside-only' });

@@ -27,7 +27,10 @@ Pipeline must include these sequential jobs:
 1. `build` running `./gradlew build`.
 2. `test` running `./gradlew :lib:allTests` and depending on `build`.
 
+The Compose harness pins setup, SDK tests and cleanup to the same local daemon. Verify the fixture's control container ID before lifecycle changes.
+
 Test artifacts:
+- Preserve all suites' XML before filtered reruns overwrite a Gradle task's report directory.
 - XML unit test reports from `lib/build/test-results/**/*.xml` must be uploaded even when tests fail (`if: always()`).
 - Both `build` and `test` jobs must upload their reports with distinct artifact names (`unit-test-results-build` and `unit-test-results-test`).
 - Report publication must run after both jobs reach a terminal state, including when `test` is skipped because `build` failed, and download only `unit-test-results-*` artifacts.
@@ -53,14 +56,15 @@ Test artifacts:
 - Dashboard HTTP/WebSocket, browser and UI acceptance are not SDK PR or release gates. Optional sample smoke checks are independent of library publication.
 
 ### Public API compatibility {#ci.abi}
-- The library enables Kotlin Gradle Plugin ABI validation, including JVM and KLib outputs for JS/Linux X64. Generated models are included without exclusions.
-- Commit the initial reference dumps for the candidate; `checkKotlinAbi` must run with build/check and explicitly in PR CI. Unsupported targets must fail rather than infer ABI from another target.
+- The library enables Kotlin Gradle Plugin ABI validation, including JVM and KLib outputs for JS/Linux X64/macOS ARM64/Windows X64. Generated models are included without exclusions.
+- Desktop integration (2026-09-17) uses `keepLocallyUnsupportedTargets=true`: retain reference declarations for targets that the local host cannot build. Any inferred declarations are provisional until validated against actual compiler output; cross-compiled KLib dumps are allowed. `checkKotlinAbi` runs in Linux and desktop CI; it does not replace host-specific native linking or runtime acceptance.
 - CI never runs `updateKotlinAbi`. Intentional API changes require reviewing the dump diff and updating migration documentation before refreshing the baseline locally.
 - ABI snapshots detect declaration changes, not behavioral, wire-format or all source-compatibility changes. Integration tests and release review remain required.
 
 ## Publish contract {#publish}
 - Publishing is Maven Central-oriented and must depend on successful `test` job.
 - Publish job must use `:lib:publishAndReleaseToMavenCentral`.
+- Desktop integration requires a macOS publication host to build Apple artifacts, and the Desktop SDK workflow must pass before publication. This workflow exercises real OS sockets/pipes against a fixture, separately from real Docker Desktop acceptance.
 - Library version must be derived from release tag:
   - expected tag format: `v<semver>`
   - effective Gradle property: `-PlibVersion=<semver-without-v>`
@@ -69,7 +73,7 @@ Test artifacts:
   - Maven Central credentials: `OSSRH_USERNAME`, `OSSRH_PASSWORD`
 
 ### Development version {#publish.development}
-- The default `libVersion` in `gradle.properties` is `1.3.0`, the owner-authorized Swarm release target (2026-09-16).
+- The default `libVersion` in `gradle.properties` is `2.0.0`. The new connection subtype affects exhaustive Kotlin expressions and the default endpoint now honors `DOCKER_HOST`.
 - Release tags continue to override this default through `-PlibVersion`; changing the default does not publish a release.
 
 ## Test results publication contract {#test-results}
@@ -107,6 +111,8 @@ Test artifacts:
 - If release strategy changes (for example, adding PR trigger or changing publish target), update corresponding anchors first.
 
 ## Changelog {#changelog}
+- 2026-12-13: set the development version to 2.0.0 for desktop support and the changes to connection handling. The release tag remains the source of the published version.
+- 2026-12-13: Kotlin 2.5.0 retires the Intel macOS KLib. Keep Intel desktop checks for JVM and NodeJS.
 - 2026-09-13: owner assigned AutoCloseable, KDoc and terminal scrollbar improvements to 1.0.1.
 - 2026-09-13: owner requested stable 1.0.0 preparation and a Dokka-integrated usage guide with compiled examples.
 - 2026-09-13: owner removed dashboard acceptance from SDK release scope; retained Kotlin SDK integration and isolated recovery checks.

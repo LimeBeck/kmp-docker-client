@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import java.util.concurrent.TimeUnit
 import kotlin.test.*
 
+/** spec://io.github.limebeck.kmp-docker-client/specs/ipc/FEAT-001.md#swarm.resources */
 class SwarmUnlockIntegrationTest {
     private fun client() = DockerClient(DockerClientConfig(
         connectionConfig= DockerClientConfig.ConnectionConfig.SocketConnection(SWARM_SOCKET)))
@@ -27,11 +28,14 @@ class SwarmUnlockIntegrationTest {
                 encryptionConfig=SwarmSpecEncryptionConfig(autoLockManagers=true))).getOrThrow()
             assertNotNull(docker.swarm.getUnlockKey().getOrThrow().unlockKey)
         }
-        command("docker","restart",container)
+        // Give the manager time to flush its state before Docker escalates to SIGKILL.
+        command("docker", "restart", "--timeout", "45", container)
         withTimeout(30000) {
             while(true) {
                 val ready=runCatching { command("docker","exec",container,"docker","-H","unix:///rc-run/docker.sock","info") }.isSuccess
                 if(ready) break
+                val state = command("docker", "inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}", container)
+                check(state.startsWith("running ")) { "Swarm manager stopped during restart ($state)" }
                 delay(250)
             }
         }

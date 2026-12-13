@@ -3,8 +3,21 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 project="kmp-compose-test-$(date +%s)-$$"
-# Match the default SDK endpoint regardless of the caller's Docker context.
-docker_cmd=(docker --host unix:///var/run/docker.sock)
+# Pin setup, every SDK runtime and cleanup to the same Unix socket.
+endpoint=${DOCKER_HOST:-}
+if [[ -z "${endpoint//[[:space:]]/}" ]]; then
+    endpoint=/var/run/docker.sock
+    if [[ -n "${XDG_RUNTIME_DIR:-}" && -S "$XDG_RUNTIME_DIR/docker.sock" ]]; then
+        endpoint="$XDG_RUNTIME_DIR/docker.sock"
+    fi
+fi
+socket_path=${endpoint#unix://}
+[[ "$socket_path" == /* && "$socket_path" != //* && -S "$socket_path" ]] || {
+    echo "Compose tests require a local Unix socket" >&2
+    exit 2
+}
+export DOCKER_HOST="unix://$socket_path"
+docker_cmd=(docker --host "$DOCKER_HOST")
 compose_cmd=("${docker_cmd[@]}" compose -p "$project" -f "$root/lib/tests/compose/compose.yaml")
 extra_ids=()
 cleanup() {
@@ -22,6 +35,9 @@ cleanup() {
 trap cleanup EXIT
 "${compose_cmd[@]}" up -d --scale worker=2 --wait worker
 "${compose_cmd[@]}" up -d control
+KMP_COMPOSE_CONTROL_ID=$("${compose_cmd[@]}" ps --all -q control)
+[[ "$KMP_COMPOSE_CONTROL_ID" =~ ^[a-f0-9]{64}$ ]]
+export KMP_COMPOSE_CONTROL_ID
 "${compose_cmd[@]}" run --name "$project-oneoff" worker sh -c 'echo oneoff-out; echo oneoff-err >&2'
 "${compose_cmd[@]}" up -d stopped
 stopped_id=$("${compose_cmd[@]}" ps --all -q stopped)

@@ -2,5 +2,5 @@
   "name": "dashboard-ui-tests",
   "private": true,
   "scripts": { "test": "node ui.test.cjs" },
-  "devDependencies": { "jsdom": "26.1.0" }
+  "devDependencies": { "jsdom": "31.2.0" }
 }

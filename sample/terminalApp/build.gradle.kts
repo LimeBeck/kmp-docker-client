@@ -6,9 +6,11 @@ plugins {
 }
 
 kotlin {
-    listOf(
+    val desktops = listOf(
         linuxX64(),
-    ).forEach {
+        macosArm64(), mingwX64(),
+    )
+    desktops.forEach {
         it.binaries.executable {
             entryPoint = "main"
             if (buildType == org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.RELEASE) {

@@ -1,5 +1,5 @@
 // Klib ABI Dump
-// Targets: [js, linuxX64]
+// Targets: [js, linuxX64, macosArm64, mingwX64]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
@@ -346,6 +346,7 @@ final class dev.limebeck.libs.docker.client.api/Images { // dev.limebeck.libs.do
     final suspend fun export(kotlin/String, kotlin/String? = ...): dev.limebeck.libs.docker.client.model/Result<io.ktor.utils.io/ByteReadChannel, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.client.api/Images.export|export(kotlin.String;kotlin.String?){}[0]
     final suspend fun exportAll(kotlin.collections/List<kotlin/String>? = ..., kotlin/String? = ...): dev.limebeck.libs.docker.client.model/Result<io.ktor.utils.io/ByteReadChannel, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.client.api/Images.exportAll|exportAll(kotlin.collections.List<kotlin.String>?;kotlin.String?){}[0]
     final suspend fun history(kotlin/String): dev.limebeck.libs.docker.client.model/Result<kotlin.collections/List<dev.limebeck.libs.docker.client.model/HistoryResponseItem>, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.client.api/Images.history|history(kotlin.String){}[0]
+    final suspend fun importImage(kotlin/String, io.ktor.utils.io/ByteReadChannel? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String>? = ..., kotlin/String? = ..., kotlin.coroutines/SuspendFunction1<dev.limebeck.libs.docker.client.model/ImageProgress<kotlin/Unit>, kotlin/Unit> = ...): dev.limebeck.libs.docker.client.model/Result<kotlin/Unit, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.client.api/Images.importImage|importImage(kotlin.String;io.ktor.utils.io.ByteReadChannel?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>?;kotlin.String?;kotlin.coroutines.SuspendFunction1<dev.limebeck.libs.docker.client.model.ImageProgress<kotlin.Unit>,kotlin.Unit>){}[0]
     final suspend fun inspect(kotlin/String, kotlin/Boolean = ...): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.client.model/ImageInspect, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.client.api/Images.inspect|inspect(kotlin.String;kotlin.Boolean){}[0]
     final suspend fun list(kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>>? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): dev.limebeck.libs.docker.client.model/Result<kotlin.collections/List<dev.limebeck.libs.docker.client.model/ImageSummary>, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.client.api/Images.list|list(kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
     final suspend fun load(kotlin/Boolean = ..., io.ktor.utils.io/ByteReadChannel): dev.limebeck.libs.docker.client.model/Result<kotlin/Unit, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.client.api/Images.load|load(kotlin.Boolean;io.ktor.utils.io.ByteReadChannel){}[0]
@@ -10626,6 +10627,19 @@ final class dev.limebeck.libs.docker.client/DockerClientConfig { // dev.limebeck
     }
 
     sealed interface ConnectionConfig { // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig|null[0]
+        final class NamedPipeConnection : dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig { // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection|null[0]
+            constructor <init>(kotlin/String = ...) // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.<init>|<init>(kotlin.String){}[0]
+
+            final val pipePath // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.pipePath|{}pipePath[0]
+                final fun <get-pipePath>(): kotlin/String // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.pipePath.<get-pipePath>|<get-pipePath>(){}[0]
+
+            final fun component1(): kotlin/String // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.component1|component1(){}[0]
+            final fun copy(kotlin/String = ...): dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.copy|copy(kotlin.String){}[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.toString|toString(){}[0]
+        }
+
         final class SocketConnection : dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig { // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.SocketConnection|null[0]
             constructor <init>(kotlin/String) // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.SocketConnection.<init>|<init>(kotlin.String){}[0]
 
@@ -10638,6 +10652,11 @@ final class dev.limebeck.libs.docker.client/DockerClientConfig { // dev.limebeck
             final fun hashCode(): kotlin/Int // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.SocketConnection.hashCode|hashCode(){}[0]
             final fun toString(): kotlin/String // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.SocketConnection.toString|toString(){}[0]
         }
+
+        final object Companion { // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.Companion|null[0]
+            final fun default(): dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.Companion.default|default(){}[0]
+            final fun fromEndpoint(kotlin/String): dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.Companion.fromEndpoint|fromEndpoint(kotlin.String){}[0]
+        }
     }
 }
 
@@ -10648,6 +10667,7 @@ final class dev.limebeck.libs.docker.compose/Compose { // dev.limebeck.libs.dock
     final fun logs(kotlin/String, kotlin/String, dev.limebeck.libs.docker.client.model/ContainerLogsParameters = ..., kotlin/Boolean = ..., kotlin/Int = ...): kotlinx.coroutines.flow/Flow<dev.limebeck.libs.docker.compose/ComposeLogLine> // dev.limebeck.libs.docker.compose/Compose.logs|logs(kotlin.String;kotlin.String;dev.limebeck.libs.docker.client.model.ContainerLogsParameters;kotlin.Boolean;kotlin.Int){}[0]
     final suspend fun discover(): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeDiscovery, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.discover|discover(){}[0]
     final suspend fun getProject(kotlin/String): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeProject?, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.getProject|getProject(kotlin.String){}[0]
+    final suspend fun getProjectSnapshot(kotlin/String): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeProjectSnapshot?, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.getProjectSnapshot|getProjectSnapshot(kotlin.String){}[0]
     final suspend fun getService(kotlin/String, kotlin/String): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeService?, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.getService|getService(kotlin.String;kotlin.String){}[0]
     final suspend fun restart(kotlin/String, kotlin.collections/Set<kotlin/String>? = ..., kotlin/Boolean = ..., kotlin/Int? = ...): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeOperationReport, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.restart|restart(kotlin.String;kotlin.collections.Set<kotlin.String>?;kotlin.Boolean;kotlin.Int?){}[0]
     final suspend fun restart(kotlin/String, kotlin/String, kotlin/Boolean = ..., kotlin/Int? = ...): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeOperationReport, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.restart|restart(kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Int?){}[0]
@@ -10792,6 +10812,13 @@ final class dev.limebeck.libs.docker.compose/ComposeProject { // dev.limebeck.li
     final fun equals(kotlin/Any?): kotlin/Boolean // dev.limebeck.libs.docker.compose/ComposeProject.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // dev.limebeck.libs.docker.compose/ComposeProject.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // dev.limebeck.libs.docker.compose/ComposeProject.toString|toString(){}[0]
+}
+
+final class dev.limebeck.libs.docker.compose/ComposeProjectSnapshot { // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot|null[0]
+    final val inspections // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot.inspections|{}inspections[0]
+        final fun <get-inspections>(): kotlin.collections/Map<kotlin/String, dev.limebeck.libs.docker.client.model/ContainerInspectResponse> // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot.inspections.<get-inspections>|<get-inspections>(){}[0]
+    final val project // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot.project|{}project[0]
+        final fun <get-project>(): dev.limebeck.libs.docker.compose/ComposeProject // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot.project.<get-project>|<get-project>(){}[0]
 }
 
 final class dev.limebeck.libs.docker.compose/ComposeService { // dev.limebeck.libs.docker.compose/ComposeService|null[0]

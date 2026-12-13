@@ -33,17 +33,25 @@ class Compose internal constructor(private val source: ComposeSource) {
      * Includes stopped containers and incomplete labels. Projects without remaining containers
      * (including network/volume-only projects) are not discovered. No label paths are opened.
      */
-    suspend fun discover(): Result<ComposeDiscovery, ErrorResponse> {
-        val listed = source.list()
+    suspend fun discover(): Result<ComposeDiscovery, ErrorResponse> = discover(null)
+
+    private suspend fun discover(
+        project: String?,
+        inspectedMember: (String, ContainerInspectResponse) -> Unit = { _, _ -> },
+    ): Result<ComposeDiscovery, ErrorResponse> {
+        val listed = source.list(project)
         if (listed.isError) return listed.propagateError()
         val containers = listed.getOrThrow().filter { summary ->
-            summary.labels.orEmpty().keys.any { it.startsWith(LABEL_PREFIX) }
-        }.map { summary ->
+            if (project == null) summary.labels.orEmpty().keys.any { it.startsWith(LABEL_PREFIX) }
+            else summary.labels?.get(PROJECT) == project
+        }.mapNotNull { summary ->
             val id = requireNotNull(summary.id?.takeIf { it.isNotBlank() }) { "Compose container has no ID" }
             val inspected = source.inspect(id)
             if (inspected.isError) return inspected.propagateError()
             val info = inspected.getOrThrow()
             val labels = info.config?.labels ?: summary.labels.orEmpty()
+            if (project != null && labels[PROJECT] != project) return@mapNotNull null
+            inspectedMember(id, info)
             ComposeContainer(
                 id = id,
                 name = info.name?.removePrefix("/") ?: summary.names?.firstOrNull()?.removePrefix("/"),
@@ -60,8 +68,26 @@ class Compose internal constructor(private val source: ComposeSource) {
 
     /** Returns the observed project, or successful null if it has no discovered containers. */
     suspend fun getProject(name: String): Result<ComposeProject?, ErrorResponse> {
+        return discoverProject(name) { _, _ -> }
+    }
+
+    /**
+     * Returns a project and its member inspections from one discovery pass, or null if absent.
+     * [name] is an exact Compose project label. Inspections may contain sensitive data.
+     * HTTP errors are returned. Transport failures and cancellation propagate.
+     */
+    suspend fun getProjectSnapshot(name: String): Result<ComposeProjectSnapshot?, ErrorResponse> {
+        val inspections = mutableMapOf<String, ContainerInspectResponse>()
+        return discoverProject(name) { id, info -> inspections[id] = info }.map { observed ->
+            observed?.let { ComposeProjectSnapshot(it, inspections) }
+        }
+    }
+
+    private suspend fun discoverProject(
+        name: String, inspectedMember: (String, ContainerInspectResponse) -> Unit,
+    ): Result<ComposeProject?, ErrorResponse> {
         require(name.isNotBlank()) { "Project name must not be blank" }
-        return discover().map { snapshot -> snapshot.projects.find { it.name == name } }
+        return discover(name, inspectedMember).map { it.projects.singleOrNull() }
     }
 
     /** Returns the observed service, or successful null if no such service was discovered. */
@@ -229,14 +255,16 @@ class Compose internal constructor(private val source: ComposeSource) {
         require(maxStreams > 0) { "maxStreams must be positive" }
         return channelFlow {
             if (selectedServices != null && selectedServices.isEmpty()) return@channelFlow
-            val snapshot = getProject(project).getOrThrow() ?: return@channelFlow
+            val tty = mutableMapOf<String, Boolean>()
+            val snapshot = discoverProject(project) { id, info -> tty[id] = info.config?.tty == true }
+                .getOrThrow() ?: return@channelFlow
             val candidates = snapshot.services.flatMap { it.containers } + snapshot.unassignedContainers
             val selected = candidates.filter {
                 (selectedServices == null || it.service in selectedServices) && (includeOneOff || it.oneOff == false)
             }
             require(selected.size <= maxStreams) { "Compose log selection exceeds maxStreams" }
             for (container in selected) launch {
-                source.logs(container.id, parameters).getOrThrow().collect { line ->
+                source.logs(container.id, tty.getValue(container.id), parameters).collect { line ->
                     send(ComposeLogLine(project, container.service, container.id, container.name,
                         container.replicaNumber, container.oneOff, line))
                 }
@@ -270,9 +298,9 @@ private fun <T> Result<*, ErrorResponse>.propagateError(): Result<T, ErrorRespon
 
 internal interface ComposeSource {
     suspend fun operate(id: String, operation: ComposeOperation, timeoutSeconds: Int?): Result<Unit, ErrorResponse>
-    suspend fun list(): Result<List<ContainerSummary>, ErrorResponse>
+    suspend fun list(project: String?): Result<List<ContainerSummary>, ErrorResponse>
     suspend fun inspect(id: String): Result<ContainerInspectResponse, ErrorResponse>
-    suspend fun logs(id: String, parameters: ContainerLogsParameters): Result<Flow<LogLine>, ErrorResponse>
+    fun logs(id: String, tty: Boolean, parameters: ContainerLogsParameters): Flow<LogLine>
 }
 
 private class EngineComposeSource(private val client: DockerClient) : ComposeSource {
@@ -281,7 +309,10 @@ private class EngineComposeSource(private val client: DockerClient) : ComposeSou
         ComposeOperation.STOP -> client.containers.stop(id, t = timeoutSeconds)
         ComposeOperation.RESTART -> client.containers.restart(id, t = timeoutSeconds)
     }
-    override suspend fun list() = client.containers.getList(all = true)
+    override suspend fun list(project: String?) = client.containers.getList(
+        all = true, filters = project?.let { mapOf("label" to listOf("$PROJECT=$it")) },
+    )
     override suspend fun inspect(id: String) = client.containers.getInfo(id)
-    override suspend fun logs(id: String, parameters: ContainerLogsParameters) = client.containers.getLogs(id, parameters)
+    override fun logs(id: String, tty: Boolean, parameters: ContainerLogsParameters) =
+        client.containers.inspectedLogs(id, tty, parameters)
 }

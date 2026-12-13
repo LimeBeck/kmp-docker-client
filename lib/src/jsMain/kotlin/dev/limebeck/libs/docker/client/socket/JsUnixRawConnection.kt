@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.get
 import org.khronos.webgl.set
@@ -46,9 +47,9 @@ private class JsUnixRawConnection(
     override fun close() {
         jobs.forEach { it.cancel() }
         scope.cancel()
-        runCatching { socket.destroy() }
-        runCatching { (read as? ByteChannel)?.close() }
-        runCatching { (write as? ByteChannel)?.close() }
+        val _ = runCatching { socket.destroy() }
+        val _ = runCatching { (read as? ByteChannel)?.close() }
+        val _ = runCatching { (write as? ByteChannel)?.close() }
     }
 }
 
@@ -121,16 +122,28 @@ actual suspend fun openRawConnectionUnix(path: String): DockerRawConnection {
             outgoing.close(error)
             incoming.close(error)
         } finally {
-            runCatching { socket.end() }
+            val _ = runCatching { socket.end() }
             outgoing.close()
         }
     }
 
-    return JsUnixRawConnection(
+    val connection = JsUnixRawConnection(
         socket = socket,
         read = incoming,
         write = outgoing,
         scope = scope,
         jobs = listOf(readerJob, writerJob),
     )
+    return suspendCancellableCoroutine { continuation ->
+        socket.on("connect") {
+            continuation.resume(connection) { _, resource, _ -> resource.close() }
+        }
+        socket.on("error") { err ->
+            if (continuation.isActive) {
+                connection.close()
+                continuation.resumeWithException(RuntimeException(err?.toString() ?: "socket error"))
+            }
+        }
+        continuation.invokeOnCancellation { connection.close() }
+    }
 }

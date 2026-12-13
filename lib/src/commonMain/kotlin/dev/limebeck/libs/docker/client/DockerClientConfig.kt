@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
  * Settings shared by a Docker client and its API groups.
  *
  * @property json JSON codec; defaults tolerate unknown fields and omitted explicit nulls.
- * @property connectionConfig Explicit Docker endpoint; defaults to /var/run/docker.sock.
+ * @property connectionConfig Docker endpoint; defaults to DOCKER_HOST or the platform's local Docker endpoint.
  * @property auth Mutable registry-address-to-credentials map used by image pull/push. Kept in memory only;
  * callers must coordinate concurrent mutations. Docker CLI credential helpers are not read.
  */
@@ -16,18 +16,32 @@ data class DockerClientConfig(
         explicitNulls = false
         coerceInputValues = true
     },
-    val connectionConfig: ConnectionConfig = ConnectionConfig.SocketConnection("/var/run/docker.sock"),
+    val connectionConfig: ConnectionConfig = ConnectionConfig.default(),
     val auth: MutableMap<String, Auth> = mutableMapOf(),
 ) {
     /**
-     * Supported daemon transports; Docker contexts and DOCKER_HOST are not resolved automatically.
+     * Local daemon transports. Docker contexts are not read. Explicit configuration overrides DOCKER_HOST.
      */
     sealed interface ConnectionConfig {
+        companion object {
+            /** Resolve DOCKER_HOST, then the platform's local endpoint. No connection is attempted. */
+            fun default(): ConnectionConfig = defaultConnection()
+
+            /** Parse a unix:// or local npipe:// endpoint, absolute Unix path or Win32 pipe path. */
+            fun fromEndpoint(endpoint: String): ConnectionConfig = parseEndpoint(endpoint)
+        }
         /**
          * Unix socket endpoint.
          * @param socketPath Filesystem path accessible to the calling process.
          */
-        data class SocketConnection(val socketPath: String) : ConnectionConfig
+        data class SocketConnection(val socketPath: String) : ConnectionConfig {
+            init { require(socketPath.startsWith('/') && '\u0000' !in socketPath) { "An absolute Unix socket path is required" } }
+        }
+
+        /** Local Windows byte-mode named pipe. JVM, Node.js and Windows Native are supported. */
+        data class NamedPipeConnection(val pipePath: String = "\\\\.\\pipe\\docker_engine") : ConnectionConfig {
+            init { validatePipePath(pipePath) }
+        }
     }
 
     /**

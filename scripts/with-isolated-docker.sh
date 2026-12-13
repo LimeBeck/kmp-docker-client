@@ -13,8 +13,11 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# A restarted daemon needs fresh runtime files. Its Docker data and the shared
+# socket directory must survive the restart.
 container_id=$(docker run -d --privileged --name "$container_name" \
   --label dev.limebeck.rc-acceptance=true \
+  --tmpfs /run \
   -v "$socket_dir:/rc-run" "${RC_DOCKER_IMAGE:-docker:29.0.0-dind}" \
   dockerd --host=unix:///rc-run/docker.sock --tls=false)
 export RC_DOCKER_SOCKET="$socket_dir/docker.sock"

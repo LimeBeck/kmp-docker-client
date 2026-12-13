@@ -9,7 +9,7 @@ The bundled htmx dashboard demonstrates single-host SDK workflows. Its UI behavi
 ./sample/htmxDashboard/build/bin/linuxX64/debugExecutable/htmxDashboard.kexe /var/run/docker.sock 8080
 ```
 
-Both arguments are optional. The defaults are `/var/run/docker.sock` and port `8080`; the HTTP host remains `127.0.0.1`. A separate socket and port allow testing without changing the user's normal Docker daemon or dashboard instance.
+Both arguments are optional. The endpoint follows the SDK's `DOCKER_HOST`/platform defaults and the port defaults to `8080`; the HTTP host remains `127.0.0.1`. The first argument accepts a Unix path, `unix://` endpoint or local Windows `npipe://` endpoint. See [Windows/macOS setup and tests](DESKTOP.md) for JVM and native builds.
 
 ## Download a compiled executable
 
@@ -41,7 +41,7 @@ The dashboard opens on Host overview. A sidebar links to Host, Containers, Compo
 
 ## Container workflow
 
-The create form accepts an image, one command argument per line, environment entries, loopback-published ports, named-volume mounts and an existing network. Whitespace within command arguments is preserved; a wholly blank command field uses the image default. The initial defaults remain `/bin/sh` and interactive TTY. Pull the image first, using the embedded pull panel if needed. Containers created through the form are marked as managed by the sample.
+The create form accepts an image, one command argument per line, environment entries, loopback-published ports, named-volume mounts and an existing network. Whitespace within command arguments is preserved; a wholly blank command field uses the image default. Multiple host ports can map to the same container port and protocol. The initial defaults remain `/bin/sh` and interactive TTY. Pull the image first, using the embedded pull panel if needed. Containers created through the form are marked as managed by the sample.
 
 Recreation is restricted to sample-managed containers because the form intentionally exposes only this configuration subset. It is not a generic clone of arbitrary Docker inspect output. Recreating an unrelated container could otherwise silently lose settings the form does not understand.
 
@@ -49,6 +49,8 @@ Recreation is restricted to sample-managed containers because the form intention
 2. Stop the original and start the candidate. If startup fails, remove the candidate and restore the original's previous running state. If rollback itself fails, report that it needs attention.
 3. Inspect the candidate and verify application readiness and data. Running state alone is not a readiness check. The old container remains stopped until the user chooses a result.
 4. Confirm the replacement to delete the stopped original, or roll back to restore it and remove the candidate. The candidate keeps its distinct name after confirmation. Another replacement can then be prepared.
+
+Manual rollback accepts an already stopped candidate or an already running original. It verifies the original running state before deleting the candidate. If restoration fails, inspect both containers, correct the problem and retry rollback. The candidate remains available for this retry.
 
 The server serializes replacement transitions and rejects a second pending candidate for the same original. It does not provide distributed orchestration or transactions across multiple dashboard instances. Desired state is represented by the Docker containers and their labels; the UI can discover a pending replacement after navigation or dashboard restart.
 
@@ -76,9 +78,10 @@ Build the sample independently of library release tasks:
 ./gradlew :sample:htmxDashboard:linkDebugExecutableLinuxX64 --warning-mode=fail --console=plain --max-workers=2
 npm ci --prefix sample/htmxDashboard/tests --ignore-scripts
 npm test --prefix sample/htmxDashboard/tests
+python3 sample/htmxDashboard/tests/lifecycle_smoke.py
 ```
 
-The DOM tests cover filtering/history links, dialog confirmation, overlapping requests, form serialization, theme switching and bounded stream cleanup. They do not replace visual/browser checks.
+The lifecycle smoke test runs the Linux binary against a temporary Unix socket. It checks repeated port bindings, rollback after partial failures and safe retries without Docker. Use Node.js 24.16.0 (the SDK test runtime) for the DOM tests. They cover filtering/history links, dialog confirmation, overlapping requests, form serialization, theme switching and bounded stream cleanup. They do not replace visual/browser checks.
 
 An opt-in HTTP smoke test uses an already-running dashboard and locally available `alpine:latest`. It creates uniquely named disposable containers and a volume, exercises replacement/rollback and stopped logs, and removes only its own resources; it never calls prune:
 
@@ -100,7 +103,7 @@ History restoration requests receive the full document, with `main-content` mark
 
 ## Compose projects
 
-In 1.3.0, project headers and service action menus provide Start, Stop and Restart
+Project headers and service action menus provide Start, Stop and Restart
 for existing regular replicas. Each action asks for confirmation and displays a per-container
 report, including partial HTTP failures and empty selections. Stop/restart use a 10-second
 grace period per container. One-offs are excluded; volumes remain. An interrupted request can

@@ -29,9 +29,9 @@ private class JvmUnixRawConnection(
     override fun close() {
         jobs.forEach { it.cancel() }
         scope.cancel()
-        runCatching { socketChannel.close() }
-        runCatching { (read as? ByteChannel)?.close() }
-        runCatching { (write as? ByteChannel)?.close() }
+        val _ = runCatching { socketChannel.close() }
+        val _ = runCatching { (read as? ByteChannel)?.close() }
+        val _ = runCatching { (write as? ByteChannel)?.close() }
     }
 }
 
