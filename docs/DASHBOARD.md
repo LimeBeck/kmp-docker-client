@@ -9,7 +9,7 @@ The bundled htmx dashboard demonstrates single-host SDK workflows. Its UI behavi
 ./sample/htmxDashboard/build/bin/linuxX64/debugExecutable/htmxDashboard.kexe /var/run/docker.sock 8080
 ```
 
-Both arguments are optional. The defaults are `/var/run/docker.sock` and port `8080`; the HTTP host remains `127.0.0.1`. A separate socket and port allow testing without changing the user's normal Docker daemon or dashboard instance.
+Both arguments are optional. The endpoint follows the SDK's `DOCKER_HOST`/platform defaults and the port defaults to `8080`; the HTTP host remains `127.0.0.1`. The first argument accepts a Unix path, `unix://` endpoint or local Windows `npipe://` endpoint. See [Windows/macOS setup and tests](DESKTOP.md) for JVM and native builds.
 
 ## Download a compiled executable
 

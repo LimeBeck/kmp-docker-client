@@ -4,7 +4,7 @@
 
 KMP Docker Client provides coroutine-based access to a single Docker host. Start here for complete workflows, then use the package and class navigation below for individual API methods.
 
-This guide covers **1.3.0**, including Swarm cluster/resource APIs and logs, Compose discovery, multi-service logs and existing-container controls, `DockerClient.use`, connection diagnostics and exception context. Supported targets are JVM, Kotlin/JS on Node.js and Linux X64 Native, tested on Linux with Docker 28.5.2/29.0.0 and API 1.51. JVM bytecode targets Java 17. macOS/Windows support is planned separately.
+This guide covers **1.3.0**, including Swarm cluster/resource APIs and logs, Compose discovery, multi-service logs and existing-container controls, `DockerClient.use`, connection diagnostics and exception context. Supported targets are JVM, Kotlin/JS on Node.js and Linux X64 Native, tested on Linux with Docker 28.5.2/29.0.0 and API 1.51. JVM bytecode targets Java 17. For platform defaults, Windows named pipes and macOS/Windows builds, see [Desktop setup](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/DESKTOP.md).
 
 ### Install
 
@@ -24,7 +24,7 @@ Use Kotlin 2.4.20 and align any explicit Ktor dependencies with 3.5.2. Other com
 
 ### Connect and list containers
 
-The process needs access to the Docker Unix socket. `/var/run/docker.sock` is the default; pass the actual socket path for a rootless or custom daemon. Docker contexts and `DOCKER_HOST` are not discovered automatically. TCP/TLS and Windows named pipes are not supported in this release. API 1.51 is fixed; no negotiation is performed.
+The process needs access to the configured Unix socket or local Windows named pipe. Explicit connection settings override `DOCKER_HOST` and the [platform defaults](https://github.com/LimeBeck/kmp-docker-client/blob/master/docs/DESKTOP.md#default-connection). Docker contexts are not read. TCP/TLS is unsupported. API 1.51 is fixed; no negotiation is performed.
 
 All following examples use these imports. The examples are suspending functions to call from your application's coroutine scope; a JVM command-line program can call them inside `runBlocking`.
 

@@ -25,7 +25,7 @@ dependencies {
 }
 ```
 
-For a Multiplatform project, put these dependencies in `commonMain.dependencies`. The validated runtime targets are **JVM 17+, Node.js and Linux X64 Native on Linux**. Use Kotlin 2.4.20; align explicit Ktor dependencies with 3.5.2. The client accesses a Unix socket and uses fixed Docker API **1.51**. See the compatibility matrix for tested daemon/runtime versions. TCP/TLS, browser JS and Windows named pipes are not implemented; macOS/Windows JVM and Native support is a future milestone.
+For a Multiplatform project, put these dependencies in `commonMain.dependencies`. The Linux CI matrix covers **JVM 17+, Node.js and Linux X64 Native**. JVM and Node select a local Unix socket or Windows named pipe. Native targets also include macOS ARM64/X64 and Windows X64. See [desktop setup and validation status](docs/DESKTOP.md) for OS-specific tests and Docker Desktop acceptance. Use Kotlin 2.4.20 and Ktor 3.5.2. Requests use fixed Docker API **1.51**. TCP/TLS and browser JS are unsupported.
 
 ## Quick start
 
@@ -39,14 +39,14 @@ import dev.limebeck.libs.docker.client.api.containers
 import dev.limebeck.libs.docker.client.api.system
 
 suspend fun listContainers() {
-    DockerClient().use { docker -> // /var/run/docker.sock
+    DockerClient().use { docker -> // DOCKER_HOST or the platform default
         docker.system.ping().getOrThrow()
         docker.containers.getList().getOrThrow().forEach { println(it.names) }
     }
 }
 ```
 
-For a long-running application, reuse a client and close it at shutdown after its collectors and sessions have stopped. The process must have permission to access the Docker socket. Configure a different path explicitly; the SDK does not read Docker contexts or `DOCKER_HOST`.
+For a long-running application, reuse a client and close it at shutdown after its collectors and sessions have stopped. The process must have permission to access the Docker socket. An explicit endpoint overrides `DOCKER_HOST` and platform defaults; Docker contexts are not read. See [Windows/macOS setup and platform tests](docs/DESKTOP.md).
 
 The [user guide](docs/USAGE.md) covers:
 
@@ -83,7 +83,7 @@ Image callbacks report progress; only the final Result establishes the operation
 Use JDK 21 for development. The repository's default version is `1.3.0`; this setting does not publish artifacts. Versions live in `gradle/libs.versions.toml`. After changing Kotlin/JS dependencies, run `./gradlew kotlinUpgradeYarnLock` and commit the lockfile.
 
 ```sh
-# Requires a development Docker daemon at /var/run/docker.sock.
+# Requires a local development Docker daemon. Set DOCKER_HOST to select its socket.
 ./gradlew build :lib:checkKotlinAbi --warning-mode=fail --max-workers=2
 
 # HTTP transport regression tests use their own mock socket, not Docker.

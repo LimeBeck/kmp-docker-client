@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.get
 import org.khronos.webgl.set
@@ -126,11 +127,23 @@ actual suspend fun openRawConnectionUnix(path: String): DockerRawConnection {
         }
     }
 
-    return JsUnixRawConnection(
+    val connection = JsUnixRawConnection(
         socket = socket,
         read = incoming,
         write = outgoing,
         scope = scope,
         jobs = listOf(readerJob, writerJob),
     )
+    return suspendCancellableCoroutine { continuation ->
+        socket.on("connect") {
+            continuation.resume(connection) { _, resource, _ -> resource.close() }
+        }
+        socket.on("error") { err ->
+            if (continuation.isActive) {
+                connection.close()
+                continuation.resumeWithException(RuntimeException(err?.toString() ?: "socket error"))
+            }
+        }
+        continuation.invokeOnCancellation { connection.close() }
+    }
 }

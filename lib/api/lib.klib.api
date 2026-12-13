@@ -1,5 +1,5 @@
 // Klib ABI Dump
-// Targets: [js, linuxX64]
+// Targets: [js, linuxX64, macosArm64, macosX64, mingwX64]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
@@ -10626,6 +10626,19 @@ final class dev.limebeck.libs.docker.client/DockerClientConfig { // dev.limebeck
     }
 
     sealed interface ConnectionConfig { // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig|null[0]
+        final class NamedPipeConnection : dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig { // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection|null[0]
+            constructor <init>(kotlin/String = ...) // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.<init>|<init>(kotlin.String){}[0]
+
+            final val pipePath // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.pipePath|{}pipePath[0]
+                final fun <get-pipePath>(): kotlin/String // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.pipePath.<get-pipePath>|<get-pipePath>(){}[0]
+
+            final fun component1(): kotlin/String // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.component1|component1(){}[0]
+            final fun copy(kotlin/String = ...): dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.copy|copy(kotlin.String){}[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.NamedPipeConnection.toString|toString(){}[0]
+        }
+
         final class SocketConnection : dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig { // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.SocketConnection|null[0]
             constructor <init>(kotlin/String) // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.SocketConnection.<init>|<init>(kotlin.String){}[0]
 
@@ -10637,6 +10650,11 @@ final class dev.limebeck.libs.docker.client/DockerClientConfig { // dev.limebeck
             final fun equals(kotlin/Any?): kotlin/Boolean // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.SocketConnection.equals|equals(kotlin.Any?){}[0]
             final fun hashCode(): kotlin/Int // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.SocketConnection.hashCode|hashCode(){}[0]
             final fun toString(): kotlin/String // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.SocketConnection.toString|toString(){}[0]
+        }
+
+        final object Companion { // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.Companion|null[0]
+            final fun default(): dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.Companion.default|default(){}[0]
+            final fun fromEndpoint(kotlin/String): dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig // dev.limebeck.libs.docker.client/DockerClientConfig.ConnectionConfig.Companion.fromEndpoint|fromEndpoint(kotlin.String){}[0]
         }
     }
 }

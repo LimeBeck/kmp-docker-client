@@ -15,7 +15,7 @@ import ui.escapeHtml
 fun Routing.systemRoute(dockerClient: DockerClient) {
     route("/system") {
         get {
-            logger.info { "Fetching system info and version" }
+            logger.info("Fetching system info and version")
             pageAction("System") {
             val info = dockerClient.system.getInfo().getOrThrow()
             val version = dockerClient.system.getVersion().getOrThrow()
@@ -24,7 +24,7 @@ fun Routing.systemRoute(dockerClient: DockerClient) {
         }
 
         get("/events") {
-            logger.info { "Subscribing to system events" }
+            logger.info("Subscribing to system events")
             call.response.cacheControl(CacheControl.NoCache(null))
             call.respondBytesWriter(contentType = ContentType.Text.EventStream) {
                 withHeartbeat { send ->

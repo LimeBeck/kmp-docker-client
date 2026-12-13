@@ -53,14 +53,15 @@ Test artifacts:
 - Dashboard HTTP/WebSocket, browser and UI acceptance are not SDK PR or release gates. Optional sample smoke checks are independent of library publication.
 
 ### Public API compatibility {#ci.abi}
-- The library enables Kotlin Gradle Plugin ABI validation, including JVM and KLib outputs for JS/Linux X64. Generated models are included without exclusions.
-- Commit the initial reference dumps for the candidate; `checkKotlinAbi` must run with build/check and explicitly in PR CI. Unsupported targets must fail rather than infer ABI from another target.
+- The library enables Kotlin Gradle Plugin ABI validation, including JVM and KLib outputs for JS/Linux X64/macOS ARM64/macOS X64/Windows X64. Generated models are included without exclusions.
+- Desktop integration (2026-09-17) uses `keepLocallyUnsupportedTargets=true`: retain reference declarations for targets that the local host cannot build. Any inferred declarations are provisional until validated against actual compiler output; cross-compiled KLib dumps are allowed. `checkKotlinAbi` runs in Linux and desktop CI; it does not replace host-specific native linking or runtime acceptance.
 - CI never runs `updateKotlinAbi`. Intentional API changes require reviewing the dump diff and updating migration documentation before refreshing the baseline locally.
 - ABI snapshots detect declaration changes, not behavioral, wire-format or all source-compatibility changes. Integration tests and release review remain required.
 
 ## Publish contract {#publish}
 - Publishing is Maven Central-oriented and must depend on successful `test` job.
 - Publish job must use `:lib:publishAndReleaseToMavenCentral`.
+- Desktop integration requires a macOS publication host to build Apple artifacts, and the Desktop SDK workflow must pass before publication. This workflow exercises real OS sockets/pipes against a fixture, separately from real Docker Desktop acceptance.
 - Library version must be derived from release tag:
   - expected tag format: `v<semver>`
   - effective Gradle property: `-PlibVersion=<semver-without-v>`

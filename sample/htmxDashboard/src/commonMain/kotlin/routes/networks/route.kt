@@ -10,7 +10,7 @@ import routes.pageAction
 fun Route.networksRoute(dockerClient: DockerClient) {
     route("/networks") {
         get {
-            logger.info { "Fetching networks list" }
+            logger.info("Fetching networks list")
             pageAction("Networks") {
             val networks = dockerClient.networks.list().getOrThrow()
             respondSmart("Networks") { renderNetworksPage(networks) }

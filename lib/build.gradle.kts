@@ -62,10 +62,15 @@ val generateSwarmFixture = tasks.register("generateSwarmFixture") {
 kotlin {
     @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
     abiValidation {
-        keepLocallyUnsupportedTargets.set(false)
+        keepLocallyUnsupportedTargets.set(true)
     }
 
     linuxX64()
+    macosArm64()
+    // Intel macOS remains in the requested desktop matrix despite upstream target deprecation.
+    @Suppress("DEPRECATION")
+    macosX64()
+    mingwX64()
 
     js {
         nodejs {
@@ -93,6 +98,7 @@ kotlin {
                 implementation(libs.kotlinx.datetime)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.cio)
+                implementation("io.ktor:ktor-http-cio:${libs.versions.ktor.get()}")
                 implementation(libs.ktor.client.logging)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.client.serialization)
@@ -101,6 +107,7 @@ kotlin {
 
         }
         commonTest {
+            if (providers.gradleProperty("desktopTests").isPresent) kotlin.srcDir("src/desktopTest/kotlin")
             if (swarmFixtureSocket.isPresent) {
                 kotlin.srcDir("src/swarmTest/kotlin")
                 kotlin.srcDir(generateSwarmFixture.map { swarmFixtureSources.get() })
@@ -119,6 +126,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.logback)
         }
+        jvmMain.dependencies { implementation("net.java.dev.jna:jna:5.14.0") }
     }
 
     //https://kotlinlang.org/docs/native-objc-interop.html#export-of-kdoc-comments-to-generated-objective-c-headers
@@ -128,6 +136,13 @@ kotlin {
                 freeCompilerArgs.add("-Xexport-kdoc")
             }
         }
+    }
+}
+
+tasks.withType<org.gradle.api.tasks.testing.AbstractTestTask>().configureEach {
+    if (providers.gradleProperty("desktopTests").isPresent) {
+        inputs.property("desktopEndpoint", providers.environmentVariable("DOCKER_HOST").orElse(""))
+        inputs.property("desktopContainer", providers.environmentVariable("KMP_DESKTOP_CONTAINER").orElse(""))
     }
 }
 
@@ -153,6 +168,10 @@ tasks.named("sourcesJar") {
 
 tasks.named("linuxX64SourcesJar") {
     dependsOn("openApiGenerate")
+}
+
+listOf("macosArm64SourcesJar", "macosX64SourcesJar", "mingwX64SourcesJar").forEach { name ->
+    tasks.named(name) { dependsOn("openApiGenerate") }
 }
 
 openApiGenerate {

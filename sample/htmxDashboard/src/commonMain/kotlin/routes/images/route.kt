@@ -25,7 +25,7 @@ import ui.breadcrumb
 fun Routing.imagesRoute(dockerClient: DockerClient) {
     route("/images") {
         get {
-            logger.info { "Fetching images list" }
+            logger.info("Fetching images list")
             pageAction("Images") {
                 val images = dockerClient.images.list().getOrThrow()
                 respondSmart("Images") { renderImagesPage(images) }
@@ -37,7 +37,7 @@ fun Routing.imagesRoute(dockerClient: DockerClient) {
         get("/{id}") {
             pageAction("Image details") {
             val id = call.parameters["id"]!!
-            logger.info { "Inspecting image: $id" }
+            logger.info("Inspecting image: $id")
             val info = dockerClient.images.inspect(id).getOrThrow()
             respondSmart("Image Details") {
                 renderImageDetailsPage(id, info)
@@ -69,13 +69,13 @@ fun Routing.imagesRoute(dockerClient: DockerClient) {
         }
 
         post("/prune") {
-            logger.info { "Pruning images" }
+            logger.info("Pruning images")
             containerAction { dockerClient.images.prune().getOrThrow(); redirectSmart("/images?notice=pruned") }
         }
 
         delete("/{id}") {
             val id = call.parameters["id"]!!
-            logger.info { "Removing image: $id" }
+            logger.info("Removing image: $id")
             containerAction { dockerClient.images.remove(id).getOrThrow(); redirectSmart("/images?notice=removed") }
         }
     }

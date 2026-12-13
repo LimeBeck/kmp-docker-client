@@ -15,6 +15,8 @@ import dev.limebeck.libs.docker.client.model.asError
 import dev.limebeck.libs.docker.client.model.asSuccess
 import dev.limebeck.libs.docker.client.socket.DockerRawConnection
 import dev.limebeck.libs.docker.client.socket.openRawConnectionUnix
+import dev.limebeck.libs.docker.client.socket.openRawConnectionNamedPipe
+import dev.limebeck.libs.docker.client.socket.DockerEngineFactory
 import io.ktor.util.logging.KtorSimpleLogger
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
@@ -67,7 +69,7 @@ open class DockerClient(
      * Owned Ktor HTTP client. Prefer [close] or `use` for lifecycle management.
      * Changing its configuration can affect all API groups sharing this client.
      */
-    val client = HttpClient(CIO) {
+    val client = HttpClient(DockerEngineFactory(config.connectionConfig)) {
         HttpResponseValidator {
             handleResponseExceptionWithRequest { failure, request ->
                 throw failure.withDockerContext(operationContext(
@@ -100,6 +102,7 @@ open class DockerClient(
                     url("http://localhost")
                     unixSocket(config.connectionConfig.socketPath)
                 }
+                is DockerClientConfig.ConnectionConfig.NamedPipeConnection -> url("http://localhost")
             }
         }
         install(ContentNegotiation) {
@@ -250,6 +253,7 @@ open class DockerClient(
             is DockerClientConfig.ConnectionConfig.SocketConnection -> {
                 setCapability(UnixSocketCapability, UnixSocketSettings(config.connectionConfig.socketPath))
             }
+            is DockerClientConfig.ConnectionConfig.NamedPipeConnection -> Unit
         }
     }
 
@@ -279,6 +283,7 @@ open class DockerClient(
     }
 
     suspend fun openRawConnection(): DockerRawConnection = when (config.connectionConfig) {
+        is DockerClientConfig.ConnectionConfig.NamedPipeConnection -> openRawConnectionNamedPipe(config.connectionConfig.pipePath)
         is DockerClientConfig.ConnectionConfig.SocketConnection -> {
             logger.debug("Open raw socket connection")
             openRawConnectionUnix(config.connectionConfig.socketPath)

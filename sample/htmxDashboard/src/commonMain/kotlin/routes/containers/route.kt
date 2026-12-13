@@ -44,7 +44,7 @@ fun Routing.containersRoute(dockerClient: DockerClient) {
 
         get("/{id}") {
             val id = call.parameters["id"]!!
-            logger.info { "Fetching container info for id: $id" }
+            logger.info("Fetching container info for id: $id")
             pageAction("Container details") {
                 val info = dockerClient.containers.getInfo(id).getOrThrow()
                 val previous = info.config?.labels?.get(PREVIOUS_LABEL)
@@ -78,7 +78,7 @@ fun Routing.containersRoute(dockerClient: DockerClient) {
 
         get("/{id}/logs") {
             val id = call.parameters["id"] ?: return@get call.respond(HttpStatusCode.BadRequest)
-            logger.info { "Streaming logs for container: $id" }
+            logger.info("Streaming logs for container: $id")
             call.response.cacheControl(CacheControl.NoCache(null))
             call.respondBytesWriter(contentType = ContentType.Text.EventStream) {
                 withHeartbeat { send ->

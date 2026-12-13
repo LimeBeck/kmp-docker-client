@@ -1,8 +1,6 @@
 import dev.limebeck.libs.docker.client.DockerClient
 import dev.limebeck.libs.docker.client.DockerClientConfig
-import dev.limebeck.libs.logger.LogLevel
-import dev.limebeck.libs.logger.logLevel
-import dev.limebeck.libs.logger.logger
+import io.ktor.util.logging.KtorSimpleLogger
 import io.ktor.server.application.install
 import io.ktor.server.cio.*
 import io.ktor.server.engine.*
@@ -21,16 +19,16 @@ import routes.volumes.volumesRoute
 
 class Application
 
-val logger = Application::class.logger()
+val logger = KtorSimpleLogger("dashboard")
 
 fun main(args: Array<String>) {
-    require(args.size <= 2) { "Usage: htmxDashboard.kexe [docker-socket] [http-port]" }
-    val socket = args.getOrNull(0) ?: "/var/run/docker.sock"
+    require(args.size <= 2) { "Usage: htmxDashboard [docker-endpoint] [http-port]" }
+    val endpoint = args.getOrNull(0)?.let(DockerClientConfig.ConnectionConfig::fromEndpoint)
+        ?: DockerClientConfig.ConnectionConfig.default()
     val httpPort = args.getOrNull(1)?.toInt() ?: 8080
     require(httpPort in 1..65535) { "HTTP port must be between 1 and 65535" }
-    logLevel = LogLevel.INFO
     val dockerClient = DockerClient(DockerClientConfig(
-        connectionConfig = DockerClientConfig.ConnectionConfig.SocketConnection(socket),
+        connectionConfig = endpoint,
     ))
     embeddedServer(CIO, configure = {
         reuseAddress = true

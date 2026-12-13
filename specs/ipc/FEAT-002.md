@@ -69,6 +69,22 @@ The owner selected macOS and Windows support for one future release on 2026-09-1
 - Add platform CI, ABI validation and publication/consumer checks for all new native artifacts. Compilation alone is not platform acceptance.
 - Distinguish running the client on Windows from managing Windows containers. Decide and document Windows-container coverage separately; do not infer it from Docker Desktop Linux-container tests.
 
+#### Main-library desktop integration {#deferred.desktop-platforms.integration}
+On 2026-09-17 the owner requested integrating desktop support into the main library,
+including platform defaults, before their own runtime feedback. The SDK now targets
+macOS ARM64/X64 and Windows X64 Native, with JVM and Node adapters on both systems.
+Default endpoint resolution, explicit overrides and local transport behavior follow
+`spec://io.github.limebeck.kmp-docker-client/specs/ipc/PROP-000.md#runtime.endpoints`.
+The dashboard shares these defaults and supports JVM and the desktop Native targets.
+The terminal sample omits Intel macOS Native because its SuspendApp dependency lacks
+that artifact; JVM remains available there.
+
+OS-fixture CI exercises the public SDK on Windows and both Mac architectures, including
+HTTP, diagnostics, streaming logs and concurrent UTF-8 exec I/O with repeated cancellation.
+Real Docker Desktop acceptance and native publication/consumption remain separate gates;
+cross-compilation alone does not complete the milestone. See `docs/DESKTOP.md` for both
+fixture and real-daemon commands. Release version/date remain unassigned.
+
 ### Diagnostics integration with existing API extensions {#deferred.api-extensions}
 API extensions already exist through extension properties and the public api() delegate with ApiCacheHolder/ApiDelegate; built-in API groups use the same mechanism. Preserve this mechanism and its existing usage patterns. The work here is to integrate safe diagnostics with extensions, not to introduce a replacement extension framework. Release number and date remain unassigned.
 
