@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.AppenderBase
 import dev.limebeck.libs.docker.client.api.*
+import dev.limebeck.libs.docker.compose.compose
 import dev.limebeck.libs.docker.client.model.ImagePushResult
 import dev.limebeck.libs.docker.client.model.ImageProgress
 import dev.limebeck.libs.docker.client.model.AuthConfig
@@ -170,6 +171,24 @@ class DockerHttpRegressionTest {
                 assertEquals("789", url.parameters["until"])
                 assertEquals("{\"type\":[\"container\"]}", url.parameters["filters"])
             }
+        }
+    }
+
+    @Test fun composeLogsFilterAtSourceAndReuseTheInspectedTty() = runBlocking {
+        val labels = """{"com.docker.compose.project":"local","com.docker.compose.service":"db"}"""
+        withDaemon(
+            DockerReply("""[{"Id":"member","Labels":$labels},{"Id":"other","Labels":{"com.docker.compose.project":"neighbor"}}]"""),
+            DockerReply("""{"Id":"member","Config":{"Labels":$labels,"Tty":true}}"""),
+            DockerReply("hello\n"),
+        ) { client, daemon ->
+            val record = client.compose.logs("local", service = "db").single()
+            assertEquals("hello", record.log.line)
+            val paths = daemon.requests.map { Url("http://localhost" + it.line.split(' ')[1]) }
+            assertEquals("""{"label":["com.docker.compose.project=local"]}""", paths.first().parameters["filters"])
+            assertEquals(
+                listOf("/v1.51/containers/json", "/v1.51/containers/member/json", "/v1.51/containers/member/logs"),
+                paths.map { it.encodedPath },
+            )
         }
     }
 

@@ -24,6 +24,7 @@ The library emits JVM 17 bytecode. The build uses Kotlin 2.4.20 and Ktor 3.5.2. 
 - `push("repo:v4")` publishes only `v4`. Use a plain repository without either tag to request all tags. A digest or conflicting tags produce a request error.
 - Use `images.importImage(fromSrc = url)` or `importImage(fromSrc = "-", body = tar)` for a root filesystem. The existing `create` signatures remain available. For legacy URL imports, leave `fromImage` empty. A simultaneous pull and import is invalid.
 - Archive reads now return a live channel. Read to EOF or cancel the channel before closing the client. Bound long waits, stops and restarts with your own coroutine deadline.
+- `compose.getProjectSnapshot(name)` adds an optional `ComposeProjectSnapshot` with the project's original inspection data. Existing project and service lookups retain their return types.
 
 ## Public API baseline
 

@@ -1,6 +1,7 @@
 package dev.limebeck.libs.docker.compose
 
 import dev.limebeck.libs.docker.client.model.ContainerState
+import dev.limebeck.libs.docker.client.model.ContainerInspectResponse
 import dev.limebeck.libs.docker.client.model.LogLine
 import dev.limebeck.libs.docker.client.model.ErrorResponse
 import dev.limebeck.libs.docker.client.model.Result
@@ -10,6 +11,12 @@ data class ComposeDiscovery(
     val projects: List<ComposeProject>,
     /** Compose-labeled containers whose project label is absent or blank. */
     val unassignedContainers: List<ComposeContainer>,
+)
+
+/** A single discovery pass. Full inspect responses can contain secrets, including environment values. */
+class ComposeProjectSnapshot internal constructor(
+    val project: ComposeProject,
+    val inspections: Map<String, ContainerInspectResponse>,
 )
 
 /** Observed services plus containers whose service label is absent or blank. */

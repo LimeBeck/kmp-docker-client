@@ -9990,6 +9990,7 @@ public final class dev/limebeck/libs/docker/compose/Compose {
 	public fun <init> (Ldev/limebeck/libs/docker/client/DockerClient;)V
 	public final fun discover-2cwJxqY (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getProject-MstoyBY (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getProjectSnapshot-MstoyBY (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getService-W-yKd0Q (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun logs (Ljava/lang/String;Ljava/lang/String;Ldev/limebeck/libs/docker/client/model/ContainerLogsParameters;ZI)Lkotlinx/coroutines/flow/Flow;
 	public final fun logs (Ljava/lang/String;Ljava/util/Set;Ldev/limebeck/libs/docker/client/model/ContainerLogsParameters;ZI)Lkotlinx/coroutines/flow/Flow;
@@ -10125,6 +10126,11 @@ public final class dev/limebeck/libs/docker/compose/ComposeProject {
 	public final fun getUnassignedContainers ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/limebeck/libs/docker/compose/ComposeProjectSnapshot {
+	public final fun getInspections ()Ljava/util/Map;
+	public final fun getProject ()Ldev/limebeck/libs/docker/compose/ComposeProject;
 }
 
 public final class dev/limebeck/libs/docker/compose/ComposeService {

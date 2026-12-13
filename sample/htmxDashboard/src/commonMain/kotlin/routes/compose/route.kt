@@ -1,6 +1,5 @@
 package routes.compose
 
-import dev.limebeck.libs.docker.client.api.containers
 import dev.limebeck.libs.docker.client.api.volumes
 import dev.limebeck.libs.docker.client.api.networks
 import dev.limebeck.libs.docker.client.DockerClient
@@ -61,7 +60,8 @@ fun Routing.composeRoute(client: DockerClient) {
             val service = if (path.endsWith("/service")) query["service"]?.takeIf { it.isNotBlank() }
                 ?: return@get call.respond(HttpStatusCode.BadRequest) else null
             pageAction("Compose project") {
-                val project = client.compose.getProject(name).getOrThrow()
+                val snapshot = client.compose.getProjectSnapshot(name).getOrThrow()
+                val project = snapshot?.project
                 if (project == null || service != null && project.services.none { it.name == service }) {
                     respondSmart("Compose not found", HttpStatusCode.NotFound) {
                         breadcrumb("Compose", "/compose"); emptyState("Not found", "This project or service no longer has discoverable containers.")
@@ -79,7 +79,7 @@ fun Routing.composeRoute(client: DockerClient) {
                 val activeTab = query["tab"]?.takeIf { it in setOf("topology", "services", "containers", "volumes", "networks", "logs") }
                     ?: if (query["selection"] != null || query["mode"] != null) "logs" else "topology"
                 val members = available.flatMap { it.containers } + if (service == null) project.unassignedContainers else emptyList()
-                val inspections = members.associate { it.id to client.containers.getInfo(it.id).getOrThrow() }
+                val inspections = members.associate { it.id to snapshot.inspections.getValue(it.id) }
                 val filters = mapOf("label" to listOf("com.docker.compose.project=$name"))
                 val volumes = client.volumes.getList(filters = filters).getOrThrow().volumes.orEmpty()
                 val networks = client.networks.list(filters = filters).getOrThrow()

@@ -127,6 +127,22 @@ class ComposeTest {
     }
 
     @Test
+    fun projectSnapshotSkipsUnrelatedMembersAndRechecksInspectedLabels() = runTest {
+        val source = FakeSource()
+        source.add("real", labels())
+        source.add("changed", labels())
+        source.add("gone", labels() + (PROJECT to "demo-other"))
+        source.inspections.remove("gone")
+        source.inspections["changed"] = ContainerInspectResponse(config = ContainerConfig(labels = labels() + (PROJECT to "other")))
+        val snapshot = assertNotNull(Compose(source).getProjectSnapshot("demo").getOrThrow())
+        assertEquals("demo", source.requestedProject)
+        assertEquals(listOf("real", "changed"), source.inspected)
+        assertEquals(setOf("real"), snapshot.inspections.keys)
+        assertSame(source.inspections["real"], snapshot.inspections["real"])
+        assertEquals("real", snapshot.project.services.single().containers.single().id)
+    }
+
+    @Test
     fun exactLookupDoesNotInferMembershipFromContainerName() = runTest {
         val source = FakeSource()
         source.add("demo-worker-1", emptyMap())
@@ -335,7 +351,9 @@ private class FakeSource : ComposeSource {
         summaries += ContainerSummary(id = id, labels = labels, names = listOf("/$id"))
         inspections[id] = ContainerInspectResponse(id = id, name = "/$id", config = ContainerConfig(labels = labels), state = state)
     }
-    override suspend fun list(): Result<List<ContainerSummary>, ErrorResponse> {
+    var requestedProject: String? = null
+    override suspend fun list(project: String?): Result<List<ContainerSummary>, ErrorResponse> {
+        requestedProject = project
         lists++
         return listFailure ?: Result.success(summaries)
     }
@@ -344,8 +362,8 @@ private class FakeSource : ComposeSource {
         inspectThrow?.let { throw it }
         return inspectFailure ?: Result.success(inspections.getValue(id))
     }
-    override suspend fun logs(id: String, parameters: ContainerLogsParameters): Result<Flow<LogLine>, ErrorResponse> {
+    override fun logs(id: String, tty: Boolean, parameters: ContainerLogsParameters): Flow<LogLine> {
         options += parameters
-        return Result.success(logFlow(id))
+        return logFlow(id)
     }
 }

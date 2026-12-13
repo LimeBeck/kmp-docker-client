@@ -48,7 +48,7 @@ suspend fun inspectCompose() {
 ```
 
 Use `follow = true` to wait for live logs, with a caller-owned timeout or cancellation scope.
-The integration borrows the client, uses its configured Unix socket and never closes it.
+The integration borrows the client, uses its configured local endpoint and never closes it.
 Do not close the client until log collectors have stopped.
 
 ## Discovery semantics
@@ -56,7 +56,9 @@ Do not close the client until log collectors have stopped.
 - Membership comes from [Compose labels](https://docs.docker.com/reference/compose-file/services/#labels),
   never container names. Replica and one-off metadata use the
   [Compose implementation labels](https://github.com/docker/compose/blob/main/pkg/api/labels.go).
-- All containers are listed, including stopped ones. Only Compose-labeled candidates are inspected.
+- `discover()` lists all containers, including stopped ones. Project lookups, service lookups,
+  logs and controls request a project label filter from the daemon and verify membership locally.
+  Only matching candidates are inspected. Logs reuse each inspection's TTY setting.
   Each candidate costs one inspect request, performed sequentially. Inspection supplies actual health
   rather than parsing the human-readable container status string.
 - Projects and services are sorted by name; containers by positive replica number and then ID.
@@ -70,7 +72,9 @@ Do not close the client until log collectors have stopped.
 - A running container is not necessarily healthy; state and health remain separate. Snapshots are
   observations across several requests, not atomic daemon snapshots. A container disappearing
   during inspection fails discovery with its SDK error. `getProject`/`getService` return successful
-  null for an absent match; they currently perform a full discovery.
+  null for an absent match. Use `getProjectSnapshot(name)` for both the project and an
+  `inspections` map keyed by container ID from that same pass. Avoid logging the raw map
+  because it may contain credentials in environment variables.
 - HTTP errors preserve the SDK Result and diagnostic context. Transport, decoding and cancellation
   exceptions propagate. Labels and daemon state/log output are untrusted and may contain secrets.
 

@@ -10667,6 +10667,7 @@ final class dev.limebeck.libs.docker.compose/Compose { // dev.limebeck.libs.dock
     final fun logs(kotlin/String, kotlin/String, dev.limebeck.libs.docker.client.model/ContainerLogsParameters = ..., kotlin/Boolean = ..., kotlin/Int = ...): kotlinx.coroutines.flow/Flow<dev.limebeck.libs.docker.compose/ComposeLogLine> // dev.limebeck.libs.docker.compose/Compose.logs|logs(kotlin.String;kotlin.String;dev.limebeck.libs.docker.client.model.ContainerLogsParameters;kotlin.Boolean;kotlin.Int){}[0]
     final suspend fun discover(): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeDiscovery, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.discover|discover(){}[0]
     final suspend fun getProject(kotlin/String): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeProject?, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.getProject|getProject(kotlin.String){}[0]
+    final suspend fun getProjectSnapshot(kotlin/String): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeProjectSnapshot?, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.getProjectSnapshot|getProjectSnapshot(kotlin.String){}[0]
     final suspend fun getService(kotlin/String, kotlin/String): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeService?, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.getService|getService(kotlin.String;kotlin.String){}[0]
     final suspend fun restart(kotlin/String, kotlin.collections/Set<kotlin/String>? = ..., kotlin/Boolean = ..., kotlin/Int? = ...): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeOperationReport, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.restart|restart(kotlin.String;kotlin.collections.Set<kotlin.String>?;kotlin.Boolean;kotlin.Int?){}[0]
     final suspend fun restart(kotlin/String, kotlin/String, kotlin/Boolean = ..., kotlin/Int? = ...): dev.limebeck.libs.docker.client.model/Result<dev.limebeck.libs.docker.compose/ComposeOperationReport, dev.limebeck.libs.docker.client.model/ErrorResponse> // dev.limebeck.libs.docker.compose/Compose.restart|restart(kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Int?){}[0]
@@ -10811,6 +10812,13 @@ final class dev.limebeck.libs.docker.compose/ComposeProject { // dev.limebeck.li
     final fun equals(kotlin/Any?): kotlin/Boolean // dev.limebeck.libs.docker.compose/ComposeProject.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // dev.limebeck.libs.docker.compose/ComposeProject.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // dev.limebeck.libs.docker.compose/ComposeProject.toString|toString(){}[0]
+}
+
+final class dev.limebeck.libs.docker.compose/ComposeProjectSnapshot { // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot|null[0]
+    final val inspections // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot.inspections|{}inspections[0]
+        final fun <get-inspections>(): kotlin.collections/Map<kotlin/String, dev.limebeck.libs.docker.client.model/ContainerInspectResponse> // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot.inspections.<get-inspections>|<get-inspections>(){}[0]
+    final val project // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot.project|{}project[0]
+        final fun <get-project>(): dev.limebeck.libs.docker.compose/ComposeProject // dev.limebeck.libs.docker.compose/ComposeProjectSnapshot.project.<get-project>|<get-project>(){}[0]
 }
 
 final class dev.limebeck.libs.docker.compose/ComposeService { // dev.limebeck.libs.docker.compose/ComposeService|null[0]
