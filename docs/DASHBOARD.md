@@ -81,7 +81,7 @@ npm test --prefix sample/htmxDashboard/tests
 python3 sample/htmxDashboard/tests/lifecycle_smoke.py
 ```
 
-The lifecycle smoke test runs the Linux binary against a temporary Unix socket. It checks repeated port bindings, rollback after partial failures and safe retries without Docker. The DOM tests cover filtering/history links, dialog confirmation, overlapping requests, form serialization, theme switching and bounded stream cleanup. They do not replace visual/browser checks.
+The lifecycle smoke test runs the Linux binary against a temporary Unix socket. It checks repeated port bindings, rollback after partial failures and safe retries without Docker. Use Node.js 24.16.0 (the SDK test runtime) for the DOM tests. They cover filtering/history links, dialog confirmation, overlapping requests, form serialization, theme switching and bounded stream cleanup. They do not replace visual/browser checks.
 
 An opt-in HTTP smoke test uses an already-running dashboard and locally available `alpine:latest`. It creates uniquely named disposable containers and a volume, exercises replacement/rollback and stopped logs, and removes only its own resources; it never calls prune:
 

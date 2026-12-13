@@ -10,10 +10,10 @@ fun HTML.renderLayout(pageTitle: String, content: FlowContent.() -> Unit) {
         meta(name = "viewport", content = "width=device-width, initial-scale=1")
         style { unsafe { +dashboardStyles } }
         script { unsafe { +"try { document.documentElement.dataset.theme = localStorage.getItem('dashboard-theme') || 'dark'; } catch (_) {}" } }
-        script(src = "https://unpkg.com/htmx.org@1.9.10") {}
-        link(rel = "stylesheet", href = "https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css")
-        script(src = "https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js") {}
-        script(src = "https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js") {}
+        script(src = "https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js") {}
+        link(rel = "stylesheet", href = "https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/css/xterm.css")
+        script(src = "https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/lib/xterm.js") {}
+        script(src = "https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.11.0/lib/addon-fit.js") {}
     }
     body {
         attributes["hx-history"] = "false"
