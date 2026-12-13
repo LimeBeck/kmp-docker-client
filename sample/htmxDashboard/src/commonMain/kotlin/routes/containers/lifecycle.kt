@@ -2,6 +2,8 @@ package routes.containers
 
 import dev.limebeck.libs.docker.client.DockerClient
 import dev.limebeck.libs.docker.client.api.containers
+import dev.limebeck.libs.docker.client.diagnostics.DockerResultException
+import dev.limebeck.libs.docker.client.diagnostics.dockerContext
 import dev.limebeck.libs.docker.client.model.*
 import io.ktor.http.Parameters
 import io.ktor.http.HttpStatusCode
@@ -40,15 +42,15 @@ private fun Parameters.configuration(): ContainerCreateRequest {
     checkField("image", image.isNotEmpty(), "Image is required")
     val environment = lines("env")
     checkField("env", environment.all { it.substringBefore('=', "").matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) }, "Environment: enter KEY=value")
-    val ports = lines("ports").associate { line ->
+    val ports = lines("ports").map { line ->
         val match = Regex("127\\.0\\.0\\.1:(\\d+):(\\d+)(?:/(tcp|udp))?").matchEntire(line)
         if (match == null) throw FormFieldException("ports", "Ports: use 127.0.0.1:host-port:container-port/tcp (or /udp)")
         val host = match.groupValues[1].toIntOrNull() ?: -1
         val target = match.groupValues[2].toIntOrNull() ?: -1
         checkField("ports", host in 0..65535 && target in 1..65535, "Host port must be 0–65535; container port must be 1–65535")
         val key = "$target/${match.groupValues[3].ifEmpty { "tcp" }}"
-        key to listOf(PortBinding(hostIp = "127.0.0.1", hostPort = host.toString()))
-    }
+        key to PortBinding(hostIp = "127.0.0.1", hostPort = host.toString())
+    }.groupBy({ it.first }, { it.second })
     val mounts = lines("volumes").map { line ->
         val parts = line.split(':', limit = 2)
         checkField("volumes", parts.size == 2 && parts[0].matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]+")) && parts[1].startsWith('/'), "Volumes: use volume-name:/absolute/container/path")
@@ -93,6 +95,16 @@ private suspend fun RoutingContext.openContainer(id: String) {
         call.response.headers.append("HX-Redirect", "/containers/$id")
         call.respond(HttpStatusCode.OK)
     } else call.respondRedirect("/containers/$id")
+}
+
+// A repeated start/stop can legitimately return 304 after a partial rollback.
+private suspend fun DockerClient.ensureRunningState(id: String, running: Boolean) {
+    val result = if (running) containers.start(id) else containers.stop(id)
+    try {
+        result.getOrThrow()
+    } catch (error: DockerResultException) {
+        if (error.dockerContext?.httpStatus != 304) throw error
+    }
 }
 
 fun Route.lifecycleRoutes(client: DockerClient) {
@@ -145,13 +157,13 @@ fun Route.lifecycleRoutes(client: DockerClient) {
                     )),
                 ).getOrThrow().id
                 try {
-                    if (wasRunning) client.containers.stop(id).getOrThrow()
+                    if (wasRunning) client.ensureRunningState(id, false)
                     client.containers.start(candidate).getOrThrow()
                     // Running is not application readiness. The user verifies the candidate before committing.
                 } catch (e: Exception) {
                     withContext(NonCancellable) {
                         val removalFailure = runCatching { client.containers.remove(candidate, force = true).getOrThrow() }.exceptionOrNull()
-                        val restartFailure = if (wasRunning) runCatching { client.containers.start(id).getOrThrow() }.exceptionOrNull() else null
+                        val restartFailure = if (wasRunning) runCatching { client.ensureRunningState(id, true) }.exceptionOrNull() else null
                         listOfNotNull(removalFailure, restartFailure).forEach(e::addSuppressed)
                         if (e !is CancellationException && (removalFailure != null || restartFailure != null)) {
                             error("${e.message}; rollback needs attention: ${listOfNotNull(removalFailure, restartFailure).joinToString { it.message.orEmpty() }}")
@@ -170,11 +182,22 @@ fun Route.lifecycleRoutes(client: DockerClient) {
                 val current = client.containers.getInfo(id).getOrThrow()
                 val labels = current.config?.labels.orEmpty()
                 val previous = requireNotNull(labels[PREVIOUS_LABEL]) { "No pending replacement" }
-                client.containers.getInfo(previous).getOrThrow()
-                client.containers.stop(id).getOrThrow()
-                if (labels[PREVIOUS_RUNNING_LABEL] == "true") client.containers.start(previous).getOrThrow()
-                client.containers.remove(id).getOrThrow()
-                openContainer(previous)
+                val original = client.containers.getInfo(previous).getOrThrow()
+                val originalId = requireNotNull(original.id)
+                val candidateId = requireNotNull(current.id)
+                val wasRunning = labels[PREVIOUS_RUNNING_LABEL] == "true"
+                client.ensureRunningState(candidateId, false)
+                try {
+                    if (wasRunning) client.ensureRunningState(originalId, true)
+                    val restored = client.containers.getInfo(originalId).getOrThrow()
+                    check(restored.state?.running == wasRunning) { "Original container state differs from its previous state" }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    throw IllegalStateException("Could not verify the original container. The replacement was retained. Check both containers and retry rollback.", failure)
+                }
+                client.containers.remove(candidateId).getOrThrow()
+                openContainer(originalId)
             }
         }
     }
